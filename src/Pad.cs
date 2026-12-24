@@ -114,7 +114,7 @@ namespace CouchPilot
             if (Stick == null) { lingering.Clear(); return; }
             foreach (Key k in All)
             {
-                bool want = panels || (map && k != Select && k != Cancel) || (FilterWheel.Flying && (k == Left || k == Cancel));
+                bool want = panels || (map && k != Select && k != Cancel) || (FilterWheel.Waiting && k == Above) || (FilterWheel.Flying && k == Cancel);
                 // A button still down from the map stays blocked until it has been let go, or letting go would do something.
                 if (want) lingering.Add(k);
                 else if (!k.Held && !k.Up) lingering.Remove(k);
@@ -137,10 +137,29 @@ namespace CouchPilot
             {
                 ParameterInfo[] p = m.GetParameters();
                 if (p.Length == 0 || p[0].ParameterType != typeof(string)) continue;
-                if (bools.Contains(m.Name) && m.ReturnType == typeof(bool)) { h.Patch(m, new HarmonyMethod(typeof(Pad), "NoPress")); n++; }
+                if (bools.Contains(m.Name) && m.ReturnType == typeof(bool)) { h.Patch(m, new HarmonyMethod(typeof(Pad), m.Name == "GetButtonDown" ? "NoPressDown" : "NoPress")); n++; }
                 else if (floats.Contains(m.Name) && m.ReturnType == typeof(float)) { h.Patch(m, new HarmonyMethod(typeof(Pad), "NoMove"), new HarmonyMethod(typeof(Pad), "Slower")); n++; }
             }
             if (n < 8) Plugin.Log.LogWarning("Only " + n + " of the controller questions found");
+        }
+        // A press that was held back until it was clear that it is only a tap. The game gets it now, once.
+        private static readonly HashSet<string> late = new HashSet<string>();
+        private static float lateUntil;
+        internal static void PassOn(Key k)
+        {
+            late.Clear();
+            List<string> list;
+            if (uses.TryGetValue(k.Id, out list)) foreach (string s in list) late.Add(s);
+            lateUntil = Time.unscaledTime + 0.1f;
+        }
+        private static bool NoPressDown(string __0, ref bool __result)
+        {
+            if (late.Count > 0 && late.Contains(__0))
+            {
+                late.Remove(__0);
+                if (Time.unscaledTime <= lateUntil) { __result = true; return false; }
+            }
+            return NoPress(__0, ref __result);
         }
         private static bool NoPress(string __0, ref bool __result)
         {

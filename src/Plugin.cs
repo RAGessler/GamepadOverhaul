@@ -10,7 +10,7 @@ namespace CouchPilot
     [BepInPlugin("ragessler.couchpilot", "Couch Pilot", Version)]
     public class Plugin : BaseUnityPlugin
     {
-        internal const string Version = "0.4.0";
+        internal const string Version = "0.4.1";
         internal static ManualLogSource Log;
         internal static ConfigEntry<bool> FlightWheel, MapOn, Hints, Closest, Menus, HangarOn;
         internal static ConfigEntry<float> TextSize, MapSpeed, MapSlow, LookSlow;
@@ -22,7 +22,7 @@ namespace CouchPilot
             MapOn = Config.Bind("Map", "GamepadMap", true, "Crosshair, filter wheel and panel buttons on the big map when it is opened with a gamepad.");
             MapSpeed = Config.Bind("Map", "MoveSpeed", 1f, new ConfigDescription("How fast the right stick moves the map.", new AcceptableValueRange<float>(0.3f, 3f)));
             MapSlow = Config.Bind("Map", "SlowOverUnits", 0.6f, new ConfigDescription("How much the map slows down when a unit is near the crosshair. 0 is off.", new AcceptableValueRange<float>(0f, 1f)));
-            FlightWheel = Config.Bind("Cockpit view", "FilterWheel", true, "A tap on the filter button opens the filter wheel in flight. Held, it is still the game's own wheel menu.");
+            FlightWheel = Config.Bind("Cockpit view", "FilterWheel", true, "Hold D-pad up in flight for the filter wheel. A tap still changes the countermeasure.");
             LookSlow = Config.Bind("Cockpit view", "SlowOverUnits", 0.6f, new ConfigDescription("How much the right stick slows down when a unit is near the middle of the view. 0 is off.", new AcceptableValueRange<float>(0f, 1f)));
             Closest = Config.Bind("Cockpit view", "TakeTheClosest", true, "On a gamepad the target button takes the unit nearest to the middle of the view. Off: the game's own choice, which also weighs distance and value.");
             Menus = Config.Bind("Menus", "KeepASelection", true, "Keeps a button selected in menus and pop-ups, so that a gamepad is never stuck.");
@@ -31,7 +31,7 @@ namespace CouchPilot
             BackButton = Config.Bind("Buttons", "BackButton", "B", "One step back in the aircraft menu. Needs a restart.");
             Hints = Config.Bind("Map", "ShowButtonHints", true, "Show what the buttons do under the map.");
             TextSize = Config.Bind("Display", "TextSize", 1f, new ConfigDescription("Size of this mod's text. Turn it up for a TV.", new AcceptableValueRange<float>(0.6f, 2.5f)));
-            FilterButton = Config.Bind("Buttons", "FilterButton", "D-Pad Left", "Filter wheel: tap in flight, hold on the map. The log lists your controller's button names. Needs a restart.");
+            FilterButton = Config.Bind("Buttons", "FilterButton", "D-Pad Left", "On the map: hold for the filter wheel, tap for the previous enemy. The log lists your controller's button names. Needs a restart.");
             PanelButton = Config.Bind("Buttons", "PanelButton", "Right Stick Button", "On the map: step into the buttons beside it. Needs a restart.");
 
             Harmony h = new Harmony("ragessler.couchpilot");

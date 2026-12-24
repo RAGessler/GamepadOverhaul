@@ -156,7 +156,7 @@ namespace CouchPilot
 
             Put(side, !Plugin.Hints.Value || !Hangar.Active ? null : Hangar.InList ? "A take   B close\nLB / RB jump" : Hangar.InRows ? "A press   B back\nLB / RB jump\nR-STICK turn\nY to FLY" : "A press   B back\nLB / RB aircraft\nR-STICK turn\nY to FLY", calm);
             Put(hints, !Plugin.Hints.Value || !(MapPad.Active || FilterWheel.Flying) ? null
-                : FilterWheel.Flying ? "R-STICK point, then let go to set   B close"
+                : FilterWheel.Flying ? "R-STICK choose   LET GO to set   B cancel"
                 : mode == MapPad.State.Panels ? "D-PAD move   X press   HOLD X only this one   B back"
                 : mode == MapPad.State.Wheel ? "R-STICK choose   LET GO to set"
                 : MapPad.Choosing ? (MapPad.Chosen(MapPad.Field) ? "X choose aircraft" : "X select airfield") + "   D-PAD next / zoom   R-STICK CLICK panels"
