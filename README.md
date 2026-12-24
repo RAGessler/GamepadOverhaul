@@ -1,10 +1,10 @@
 # Couch Pilot
 
-Pick targets in Nuclear Option with a gamepad, without reaching for the mouse. Version 0.2.0, not released.
+Pick targets in Nuclear Option with a gamepad, without reaching for the mouse. Version 0.3.0, not released.
 
 | Button | Flying | Big map | Panels beside the map |
 |---|---|---|---|
-| D-pad left | tap: next new contact, hold: the game's wheel menu | tap: previous enemy, hold: filter wheel | move |
+| D-pad left | tap: filter wheel, hold: the game's wheel menu | tap: previous enemy, hold: filter wheel | move |
 | D-pad right | the game's weapon button | next enemy | move |
 | D-pad up/down | as in the game | zoom | move |
 | Right stick | look | move the map under the crosshair | |
@@ -15,8 +15,7 @@ Pick targets in Nuclear Option with a gamepad, without reaching for the mouse. V
 
 Stick, trigger, fire and countermeasures keep working with the map open.
 
-- The contact button replaces your targets, because one trigger pull fires at every target there is. `KeepOtherTargets` changes that.
-- New contacts are listed by danger: what can reach you first, the harmless last. Only what your side has spotted is shown.
+- The filter wheel in flight: tap D-pad left, point with the right stick, let go of the stick. B or another tap closes it, and it closes by itself after 4 seconds.
 - Filters are the game's own. They hold on the HUD too, and the game drops targets a filter hides.
 - Without an aircraft, the map picks airfields: D-pad left/right steps through them, X selects one, X again opens the aircraft menu.
 - In the cockpit view the look slows down near a unit, and the target button takes the one nearest to the middle of the view. Only on a gamepad.

@@ -11,7 +11,7 @@ namespace CouchPilot
     internal static class Screens
     {
         private static GameObject root;
-        private static TextMeshProUGUI contact, filter, under, hints, middle;
+        private static TextMeshProUGUI filter, under, hints, middle;
         private static RectTransform cross, box, light;
         private static readonly List<Image> slices = new List<Image>();
         private static readonly List<TextMeshProUGUI> words = new List<TextMeshProUGUI>();
@@ -40,7 +40,6 @@ namespace CouchPilot
             s.referenceResolution = new Vector2(1920f, 1080f);
             s.matchWidthOrHeight = 1f;
 
-            contact = Text(root.transform, 34f, new Vector2(0.5f, 0.8f));
             filter = Text(root.transform, 30f, new Vector2(0.5f, 0.76f));
             hints = Text(root.transform, 28f, new Vector2(0.5f, 0.025f));
 
@@ -139,7 +138,7 @@ namespace CouchPilot
         internal static void Draw()
         {
             if (root != null && scale != Plugin.TextSize.Value) { Object.Destroy(root); root = null; }
-            bool playing = SceneSingleton<CombatHUD>.i != null && SceneSingleton<DynamicMap>.i != null && !Busy && (Contacts.Plane != null || MapPad.Active);
+            bool playing = SceneSingleton<CombatHUD>.i != null && SceneSingleton<DynamicMap>.i != null && !Busy && (Units.Plane != null || MapPad.Active);
             if (!playing) { if (root != null && root.activeSelf) root.SetActive(false); return; }
             if (root == null && !Build()) return;
             if (!root.activeSelf) root.SetActive(true);
@@ -148,25 +147,12 @@ namespace CouchPilot
             bool map = DynamicMap.mapMaximized;
             MapPad.State mode = MapPad.Mode;
 
-            string line = null; Color colour = hostile;
-            if (Contacts.Note != null && Time.unscaledTime < Contacts.NoteUntil) { line = Contacts.Note; colour = calm; }
-            else if (Plugin.ContactsOn.Value && Time.unscaledTime < Contacts.NewUntil)
-            {
-                Unit u = Contacts.Top();
-                if (u != null)
-                {
-                    int more = Contacts.Fresh.FindAll(c => !c.Taken).Count - 1;
-                    line = "NEW: " + Contacts.Name(u) + ", " + Contacts.Place(u) + (more > 0 ? "  +" + more : "");
-                }
-            }
-            contact.rectTransform.anchorMin = contact.rectTransform.anchorMax = new Vector2(0.5f, map ? 0.875f : 0.86f);
-            Put(contact, line, colour);
-
             string f = Filters.Current();
-            filter.rectTransform.anchorMin = filter.rectTransform.anchorMax = new Vector2(0.5f, map ? 0.835f : 0.9f);
+            filter.rectTransform.anchorMin = filter.rectTransform.anchorMax = new Vector2(0.5f, map ? 0.875f : 0.86f);
             Put(filter, f == null ? null : "FILTER: " + f, warn);
 
-            Put(hints, !Plugin.Hints.Value || !MapPad.Active ? null
+            Put(hints, !Plugin.Hints.Value || !(MapPad.Active || FilterWheel.Flying) ? null
+                : FilterWheel.Flying ? "R-STICK point, then let go to set   B close"
                 : mode == MapPad.State.Panels ? "D-PAD move   X press   HOLD X only this one   B back"
                 : mode == MapPad.State.Wheel ? "R-STICK choose   LET GO to set"
                 : MapPad.Choosing ? (MapPad.Chosen(MapPad.Field) ? "X choose aircraft" : "X select airfield") + "   D-PAD next / zoom   R-STICK CLICK panels"
@@ -187,7 +173,7 @@ namespace CouchPilot
             {
                 Unit u = MapPad.Under.unit;
                 box.position = MapPad.Under.transform.position;
-                Put(under, Contacts.Name(u) + "\n" + Contacts.Place(u), Contacts.Hostile(u) ? hostile : calm);
+                Put(under, Units.Name(u) + "\n" + Units.Place(u), Units.Hostile(u) ? hostile : calm);
             }
             bool lit = mode == MapPad.State.Panels && Panels.Lit != null;
             light.gameObject.SetActive(lit);
@@ -197,18 +183,18 @@ namespace CouchPilot
                 light.position = t.TransformPoint(t.rect.center);
                 light.sizeDelta = Vector2.Scale(t.rect.size, new Vector2(t.lossyScale.x / light.lossyScale.x, t.lossyScale.y / light.lossyScale.y));
             }
-            wheel.SetActive(mode == MapPad.State.Wheel);
-            if (mode == MapPad.State.Wheel)
+            wheel.SetActive(FilterWheel.Open);
+            if (FilterWheel.Open)
             {
-                wheel.transform.position = MapPad.Centre;
+                wheel.transform.position = map ? MapPad.Centre : new Vector3(Screen.width / 2f, Screen.height / 2f, 0f);
                 for (int i = 0; i < slices.Count; i++)
                 {
-                    bool on = i == MapPad.Slice;
-                    slices[i].color = on ? calm : new Color(0f, 0f, 0f, 0.8f);
-                    words[i].color = on ? Color.black : calm;
+                    bool on = i == FilterWheel.Slice;
+                    slices[i].color = on ? Color.Lerp(calm, Color.black, 0.45f) : new Color(0f, 0f, 0f, 0.8f);
+                    words[i].color = on ? Color.white : calm;
                 }
-                int n = MapPad.Dropped;
-                Put(middle, MapPad.Slice < 0 ? "FILTER" : n == 0 ? "" : "drops " + n + (n == 1 ? " target" : " targets"), warn);
+                int n = FilterWheel.Drops;
+                Put(middle, FilterWheel.Slice < 0 ? "FILTER" : n == 0 ? "" : "drops " + n + (n == 1 ? " target" : " targets"), warn);
                 middleBack.SetActive(middle.gameObject.activeSelf);
             }
         }

@@ -11,11 +11,6 @@ internal static class Tests
         Is(Logic.Clock(-14f), 12, "just left of the nose"); Is(Logic.Clock(-16f), 11, "11 o'clock"); Is(Logic.Clock(359f), 12, "full turn");
         Is(Logic.Slice(0f, 1f, 8, 0.4f), 0, "up"); Is(Logic.Slice(1f, 0f, 8, 0.4f), 2, "right"); Is(Logic.Slice(0f, -1f, 8, 0.4f), 4, "down"); Is(Logic.Slice(-1f, 0f, 8, 0.4f), 6, "left slice");
         Is(Logic.Slice(-0.3f, 0.95f, 8, 0.4f), 0, "a little left of up"); Is(Logic.Slice(-0.7f, 0.7f, 8, 0.4f), 7, "up left"); Is(Logic.Slice(0.1f, 0.1f, 8, 0.4f), -1, "middle");
-        Is(Logic.Danger(1f, 0f, 14000f, 30000f) > Logic.Danger(0f, 5f, 3000f, 0f), true, "a SAM before a near truck that is easy to hit");
-        Is(Logic.Danger(1f, 0f, 14000f, 30000f) > Logic.Danger(1f, 0f, 11000f, 4000f), true, "a SAM that reaches us before a nearer gun that does not");
-        Is(Logic.Danger(1f, 0f, 3000f, 4000f) > Logic.Danger(1f, 0f, 60000f, 30000f), true, "a gun in reach before a SAM that is far out of it");
-        Is(Logic.Danger(1f, 0f, 90000f, 0f) > Logic.Danger(0f, 1f, 1000f, 0f), true, "any threat before any harmless one");
-        Is(Logic.Danger(0f, 0f, 5000f, 0f) > Logic.Danger(0f, 0f, 30000f, 0f), true, "near before far");
         float x = 0.1f, y = 0.1f; Logic.Curve(ref x, ref y, 0.2f); Is(x == 0f && y == 0f, true, "dead zone");
         x = 1f; y = 0f; Logic.Curve(ref x, ref y, 0.2f); Is(Math.Abs(x - 1f) < 0.001f, true, "full stick");
         x = 0.5f; y = 0f; Logic.Curve(ref x, ref y, 0.2f); Is(x > 0.1f && x < 0.3f, true, "half stick is slow");

@@ -16,8 +16,6 @@ namespace CouchPilot
         internal static State Mode;
         internal static UnitMapIcon Under;     // the unit X would take
         internal static AirbaseMapIcon Field;  // or the airfield, while there is no aircraft
-        internal static int Slice = -1;        // of the filter wheel
-        internal static int Dropped;           // targets the slice would cost
 
         private static readonly FieldInfo offset = AccessTools.Field(typeof(DynamicMap), "positionOffset"), lookup = AccessTools.Field(typeof(DynamicMap), "iconLookup");
         private static Dictionary<Unit, UnitMapIcon> Icons { get { return (Dictionary<Unit, UnitMapIcon>)lookup.GetValue(Map); } }
@@ -27,7 +25,6 @@ namespace CouchPilot
         private static int opened;
         private static float mouseWay;
         private static Unit held;              // the map stays on this one until the stick moves
-        private static bool centreNew;
         private static readonly List<Unit> round = new List<Unit>();
         private static int at = -1;
         private static float roundUntil;
@@ -41,7 +38,7 @@ namespace CouchPilot
         internal static void Leave()
         {
             Mode = State.Off;
-            Under = null; Field = null; held = null; Slice = -1;
+            Under = null; Field = null; held = null; FilterWheel.Clear();
             Panels.Close();
             if (hid) { hid = false; CursorManager.ForceHidden(false); }
         }
@@ -52,7 +49,7 @@ namespace CouchPilot
             if (open && !wasOpen)
             {
                 mouse = !Pad.LastUsed;
-                opened = Time.frameCount; mouseWay = 0f; moved = false; held = null; goTo = null; round.Clear(); at = -1; centreNew = true;
+                opened = Time.frameCount; mouseWay = 0f; moved = false; held = null; goTo = null; round.Clear(); at = -1;
                 Pad.Bindings();
                 left.Drop();
             }
@@ -80,7 +77,7 @@ namespace CouchPilot
             else
             {
                 if (Pad.Panels.Down && Mode == State.Map && Panels.Open()) { Mode = State.Panels; Under = null; }
-                else if (left.HoldBegan) { Mode = State.Wheel; Slice = -1; }
+                else if (left.HoldBegan) { Mode = State.Wheel; FilterWheel.Clear(); }
                 if (Mode == State.Wheel) Wheel();
                 else if (Mode == State.Map) Move();
             }
@@ -89,15 +86,8 @@ namespace CouchPilot
 
         private static void Wheel()
         {
-            int s = Logic.Slice(Pad.Look.x, Pad.Look.y, Filters.Names.Length, 0.45f);
-            if (left.HoldEnded)
-            {
-                if (Slice >= 0) Filters.Apply(Filters.Names[Slice]);
-                Slice = -1; Mode = State.Map; round.Clear();
-                return;
-            }
-            // Letting go of the stick a moment before the button keeps the choice.
-            if (s >= 0 && s != Slice) { Slice = s; Dropped = Filters.Drops(Filters.Names[s]); }
+            if (left.HoldEnded) { FilterWheel.Set(); Mode = State.Map; round.Clear(); }
+            else FilterWheel.Point();
         }
 
         private static void Move()
@@ -107,7 +97,7 @@ namespace CouchPilot
             Logic.Curve(ref x, ref y, 0.15f);
             if (x != 0f || y != 0f)
             {
-                moved = true; held = null; goTo = null; centreNew = false;
+                moved = true; held = null; goTo = null;
                 MapIcon near = Field != null ? (MapIcon)Field : Under;
                 float slow = near == null ? 1f : Logic.Slow(((Vector2)(near.transform.position - Centre)).magnitude, Screen.height * 0.06f, Plugin.MapSlow.Value);
                 Shift(new Vector2(x, y) * (Screen.height * 0.9f * Plugin.MapSpeed.Value * slow * dt));
@@ -116,13 +106,6 @@ namespace CouchPilot
             {
                 float zoom = Map.GetZoomLevel() * Mathf.Exp((Pad.Above.Held ? 1.6f : -1.6f) * dt);
                 Map.SetZoomLevel(Mathf.Clamp(zoom, 1f, 40f));
-            }
-            // The icons are in their place two frames after the map opens.
-            if (centreNew && Time.frameCount > opened + 2)
-            {
-                centreNew = false;
-                Unit u = Contacts.Top();
-                if (u != null) { held = u; Contacts.Seen(u); }
             }
             int way = (left.Tapped ? -1 : 0) + (right.Fires(Pad.Right.Down, Pad.Right.Held, Time.unscaledTime) ? 1 : 0);
             if (way != 0) { if (Choosing) StepField(way); else Step(way); }
@@ -141,7 +124,7 @@ namespace CouchPilot
 
         private static AirbaseMapIcon goTo;
         private static readonly FieldInfo fields = AccessTools.Field(typeof(DynamicMap), "airbaseIconLookup"), home = AccessTools.Field(typeof(GameplayUI), "homeAirbase"), start = AccessTools.Field(typeof(GameplayUI), "selectAircraftButton");
-        internal static bool Choosing { get { return Contacts.Plane == null && Map.HQ != null; } }
+        internal static bool Choosing { get { return Units.Plane == null && Map.HQ != null; } }
         internal static bool Chosen(AirbaseMapIcon i)
         {
             UnityEngine.UI.Button b = start.GetValue(SceneSingleton<GameplayUI>.i) as UnityEngine.UI.Button;
@@ -204,21 +187,20 @@ namespace CouchPilot
                 float far = d.magnitude;
                 if (far >= Screen.height * 0.06f) continue;
                 if (i == Under) far *= 0.75f;                 // no flicker between two
-                if (!Contacts.Hostile(i.unit)) far *= 1.5f;   // the enemy first
+                if (!Units.Hostile(i.unit)) far *= 1.5f;   // the enemy first
                 if (far < least && Pickable(i)) { least = far; best = i; }
             }
             return best;
         }
 
-        // Round the enemies: new ones first, then the rest, the most dangerous first. The order holds while stepping.
+        // Round the enemies, the nearest first. The order holds while stepping.
         private static void Step(int way)
         {
             if (Time.unscaledTime > roundUntil || round.Count == 0)
             {
                 round.Clear();
-                round.AddRange(Contacts.Ranked().Select(c => c.Unit).Where(Listed));
                 bool buildings = Filters.Current() == "BUILDINGS";
-                round.AddRange(Icons.Keys.Where(u => Contacts.Hostile(u) && !(u is Missile) && !(u is PilotDismounted) && (buildings || !(u.definition is BuildingDefinition)) && !round.Contains(u) && Listed(u)).OrderByDescending(Contacts.Danger).ToList());
+                round.AddRange(Icons.Keys.Where(u => Units.Hostile(u) && !(u is Missile) && !(u is PilotDismounted) && (buildings || !(u.definition is BuildingDefinition)) && Listed(u)).OrderBy(Units.Metres).ToList());
                 at = held == null ? -1 : round.IndexOf(held);
                 if (at < 0 && way < 0) at = 0;
             }
@@ -227,8 +209,7 @@ namespace CouchPilot
             {
                 at = ((at + way) % round.Count + round.Count) % round.Count;
                 if (!Listed(round[at])) continue;
-                held = round[at]; moved = true; centreNew = false;
-                Contacts.Seen(held);
+                held = round[at]; moved = true;
                 return;
             }
         }

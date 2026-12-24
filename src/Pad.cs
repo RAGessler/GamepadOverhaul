@@ -50,7 +50,7 @@ namespace CouchPilot
         {
             foreach (Joystick j in ReInput.players.GetPlayer(0).controllers.Joysticks)
             {
-                Left.Id = Find(j, Plugin.ContactButton.Value);
+                Left.Id = Find(j, Plugin.FilterButton.Value);
                 Right.Id = Find(j, "D-Pad Right");
                 Above.Id = Find(j, "D-Pad Up");
                 Below.Id = Find(j, "D-Pad Down");
@@ -104,13 +104,13 @@ namespace CouchPilot
             if (Stick == null) { lingering.Clear(); return; }
             foreach (Key k in All)
             {
-                bool want = panels || (map && k != Select && k != Cancel);
+                bool want = panels || (map && k != Select && k != Cancel) || (FilterWheel.Flying && (k == Left || k == Cancel));
                 // A button still down from the map stays blocked until it has been let go, or letting go would do something.
                 if (want) lingering.Add(k);
                 else if (!k.Held && !k.Up) lingering.Remove(k);
                 if (lingering.Contains(k)) Add(k.Id);
             }
-            if (map || panels) { Add(stickX); Add(stickY); }
+            if (map || panels || FilterWheel.Flying) { Add(stickX); Add(stickY); }
         }
         private static void Add(int id)
         {

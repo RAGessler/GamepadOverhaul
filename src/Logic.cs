@@ -22,15 +22,6 @@ namespace CouchPilot
             return (int)Math.Floor((((angle + each / 2) % 360.0) + 360.0) % 360.0 / each) % count;
         }
 
-        // How urgent a contact is. Whatever can hurt us comes before whatever cannot, and first what can reach us from
-        // where it is. Among the harmless, near before far.
-        public static float Danger(float threat, float opportunity, float metres, float reach)
-        {
-            float near = 2000f / Math.Max(metres, 2000f);
-            if (threat < 0.05f) return near * (1f + Math.Min(Math.Max(opportunity, 0f), 1f));
-            return 10f + 10f * threat * Math.Min(2f, Math.Max(0.1f, reach / Math.Max(metres, 1f))) + near;
-        }
-
         // Stick to speed: fine near the middle, full at the edge.
         public static void Curve(ref float x, ref float y, float dead)
         {

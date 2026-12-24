@@ -20,7 +20,7 @@ namespace CouchPilot
         internal static void Tick()
         {
             Speed = 1f;
-            if (Plugin.LookSlow.Value <= 0f || !Pad.LastUsed || Pad.Look == Vector2.zero || DynamicMap.mapMaximized || RadialMenuMain.IsInUse() || Screens.Busy || Contacts.Plane == null) return;
+            if (Plugin.LookSlow.Value <= 0f || !Pad.LastUsed || Pad.Look == Vector2.zero || DynamicMap.mapMaximized || RadialMenuMain.IsInUse() || FilterWheel.Flying || Screens.Busy || Units.Plane == null) return;
             float far;
             if (Closest(out far) != null) Speed = Logic.Slow(far, Circle, Plugin.LookSlow.Value);
         }
