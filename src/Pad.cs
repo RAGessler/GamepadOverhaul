@@ -1,0 +1,153 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Reflection;
+using HarmonyLib;
+using Rewired;
+using UnityEngine;
+
+namespace CouchPilot
+{
+    // The controller itself, read button by button whatever the game has bound to it.
+    internal static class Pad
+    {
+        internal sealed class Key
+        {
+            internal int Id = -1;
+            internal bool Held, Down, Up;
+            internal void Read(Joystick from)
+            {
+                bool now = from != null && Id >= 0 && from.GetButtonById(Id);
+                Down = now && !Held;
+                Up = !now && Held;
+                Held = now;
+            }
+        }
+
+        internal static readonly Key Left = new Key(), Right = new Key(), Above = new Key(), Below = new Key(), Panels = new Key(), Select = new Key(), Cancel = new Key();
+        private static readonly Key[] All = { Left, Right, Above, Below, Panels, Select, Cancel };
+        private static int stickX = -1, stickY = -1;
+        internal static Joystick Stick;
+        internal static Vector2 Look;
+        private static float nextSearch;
+
+        internal static float LastPress;
+        internal static bool Ready { get { return Stick != null; } }
+        internal static bool LastUsed { get { return Stick != null && ReInput.controllers.GetLastActiveController() == Stick; } }
+
+        internal static void Read()
+        {
+            if (!ReInput.isReady) { Stick = null; return; }
+            if (Stick != null && !Stick.isConnected) { Stick = null; Plugin.Log.LogInfo("Controller gone"); }
+            if (Stick == null && Time.unscaledTime >= nextSearch) { nextSearch = Time.unscaledTime + 1f; Search(); }
+            foreach (Key k in All) k.Read(Stick);
+            if (Stick != null && Stick.GetAnyButtonDown()) LastPress = Time.unscaledTime;
+            Look = Stick == null ? Vector2.zero : new Vector2(Stick.GetAxisById(stickX), Stick.GetAxisById(stickY));
+        }
+
+        private static readonly HashSet<string> told = new HashSet<string>();
+        private static void Search()
+        {
+            foreach (Joystick j in ReInput.players.GetPlayer(0).controllers.Joysticks)
+            {
+                Left.Id = Find(j, Plugin.ContactButton.Value);
+                Right.Id = Find(j, "D-Pad Right");
+                Above.Id = Find(j, "D-Pad Up");
+                Below.Id = Find(j, "D-Pad Down");
+                Panels.Id = Find(j, Plugin.PanelButton.Value);
+                stickX = Find(j, "Right Stick X");
+                stickY = Find(j, "Right Stick Y");
+                bool whole = Left.Id >= 0 && Right.Id >= 0 && Above.Id >= 0 && Below.Id >= 0 && Panels.Id >= 0 && stickX >= 0 && stickY >= 0;
+                if (told.Add(j.name)) Plugin.Log.LogInfo((whole ? "Controller: " : "Not a gamepad this mod can use: ") + j.name + ", with " + string.Join(", ", j.ElementIdentifiers.Select(e => e.name).ToArray()));
+                if (!whole) continue;
+                Stick = j;
+                Bindings();
+                return;
+            }
+        }
+
+        private static int Find(Joystick j, string name)
+        {
+            foreach (ControllerElementIdentifier e in j.ElementIdentifiers) if (string.Equals(e.name, name.Trim(), StringComparison.OrdinalIgnoreCase)) return e.id;
+            return -1;
+        }
+
+        // What the game does with each button now. Select and Cancel are wherever the player has put them.
+        private static readonly Dictionary<int, List<string>> uses = new Dictionary<int, List<string>>();
+        internal static void Bindings()
+        {
+            uses.Clear();
+            Select.Id = Cancel.Id = -1;
+            foreach (ControllerMap map in ReInput.players.GetPlayer(0).controllers.maps.GetAllMaps(ControllerType.Joystick))
+            {
+                if (map.controllerId != Stick.id || !map.enabled) continue;
+                foreach (ActionElementMap m in map.AllMaps)
+                {
+                    InputAction act = ReInput.mapping.GetAction(m.actionId);
+                    if (act == null) continue;
+                    List<string> list;
+                    if (!uses.TryGetValue(m.elementIdentifierId, out list)) uses[m.elementIdentifierId] = list = new List<string>();
+                    list.Add(act.name);
+                    if (act.name == "Select") Select.Id = m.elementIdentifierId;
+                    if (act.name == "Cancel") Cancel.Id = m.elementIdentifierId;
+                }
+            }
+        }
+
+        // The game's own use of these buttons is put aside while the map has them. Only the answer to "is it pressed"
+        // changes. Switching the bindings off instead would be saved with the player's controls.
+        internal static readonly HashSet<string> Blocked = new HashSet<string>();
+        private static readonly HashSet<Key> lingering = new HashSet<Key>();
+        internal static void Block(bool map, bool panels)
+        {
+            Blocked.Clear();
+            if (Stick == null) { lingering.Clear(); return; }
+            foreach (Key k in All)
+            {
+                bool want = panels || (map && k != Select && k != Cancel);
+                // A button still down from the map stays blocked until it has been let go, or letting go would do something.
+                if (want) lingering.Add(k);
+                else if (!k.Held && !k.Up) lingering.Remove(k);
+                if (lingering.Contains(k)) Add(k.Id);
+            }
+            if (map || panels) { Add(stickX); Add(stickY); }
+        }
+        private static void Add(int id)
+        {
+            List<string> list;
+            if (uses.TryGetValue(id, out list)) foreach (string s in list) Blocked.Add(s);
+        }
+
+        internal static void Patch(Harmony h)
+        {
+            var bools = new HashSet<string> { "GetButton", "GetButtonDown", "GetButtonUp", "GetNegativeButtonDown", "GetButtonTimedPressDown", "GetButtonTimedPressUp" };
+            var floats = new HashSet<string> { "GetAxis", "GetAxisRaw" };
+            int n = 0;
+            foreach (MethodInfo m in typeof(Player).GetMethods(BindingFlags.Instance | BindingFlags.Public | BindingFlags.DeclaredOnly))
+            {
+                ParameterInfo[] p = m.GetParameters();
+                if (p.Length == 0 || p[0].ParameterType != typeof(string)) continue;
+                if (bools.Contains(m.Name) && m.ReturnType == typeof(bool)) { h.Patch(m, new HarmonyMethod(typeof(Pad), "NoPress")); n++; }
+                else if (floats.Contains(m.Name) && m.ReturnType == typeof(float)) { h.Patch(m, new HarmonyMethod(typeof(Pad), "NoMove"), new HarmonyMethod(typeof(Pad), "Slower")); n++; }
+            }
+            if (n < 8) Plugin.Log.LogWarning("Only " + n + " of the controller questions found");
+        }
+        private static bool NoPress(string __0, ref bool __result)
+        {
+            if (Blocked.Count == 0 || !Blocked.Contains(__0)) return true;
+            __result = false;
+            return false;
+        }
+        // The look slows down near a unit. Only the stick: a mouse is exact enough as it is.
+        private static void Slower(string __0, ref float __result)
+        {
+            if (CockpitAim.Speed < 1f && (__0 == "Pan View" || __0 == "Tilt View")) __result *= CockpitAim.Speed;
+        }
+        private static bool NoMove(string __0, ref float __result)
+        {
+            if (Blocked.Count == 0 || !Blocked.Contains(__0)) return true;
+            __result = 0f;
+            return false;
+        }
+    }
+}
