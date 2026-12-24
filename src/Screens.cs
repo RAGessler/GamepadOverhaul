@@ -11,7 +11,7 @@ namespace CouchPilot
     internal static class Screens
     {
         private static GameObject root;
-        private static TextMeshProUGUI filter, under, hints, middle;
+        private static TextMeshProUGUI filter, under, hints, middle, side;
         private static RectTransform cross, box, light;
         private static readonly List<Image> slices = new List<Image>();
         private static readonly List<TextMeshProUGUI> words = new List<TextMeshProUGUI>();
@@ -42,6 +42,9 @@ namespace CouchPilot
 
             filter = Text(root.transform, 30f, new Vector2(0.5f, 0.76f));
             hints = Text(root.transform, 28f, new Vector2(0.5f, 0.025f));
+
+            side = Text(root.transform, 28f, new Vector2(0f, 1f));
+            side.alignment = TextAlignmentOptions.TopLeft; side.rectTransform.pivot = new Vector2(0f, 1f); side.rectTransform.anchoredPosition = new Vector2(24f, -24f);
 
             cross = Holder("Crosshair");
             foreach (Vector2 way in new[] { Vector2.up, Vector2.down, Vector2.left, Vector2.right })
@@ -138,7 +141,7 @@ namespace CouchPilot
         internal static void Draw()
         {
             if (root != null && scale != Plugin.TextSize.Value) { Object.Destroy(root); root = null; }
-            bool playing = SceneSingleton<CombatHUD>.i != null && SceneSingleton<DynamicMap>.i != null && !Busy && (Units.Plane != null || MapPad.Active);
+            bool playing = SceneSingleton<CombatHUD>.i != null && SceneSingleton<DynamicMap>.i != null && !Busy && (Units.Plane != null || MapPad.Active || Hangar.Active);
             if (!playing) { if (root != null && root.activeSelf) root.SetActive(false); return; }
             if (root == null && !Build()) return;
             if (!root.activeSelf) root.SetActive(true);
@@ -151,6 +154,7 @@ namespace CouchPilot
             filter.rectTransform.anchorMin = filter.rectTransform.anchorMax = new Vector2(0.5f, map ? 0.875f : 0.86f);
             Put(filter, f == null ? null : "FILTER: " + f, warn);
 
+            Put(side, !Plugin.Hints.Value || !Hangar.Active ? null : Hangar.InList ? "A take   B close\nLB / RB jump" : Hangar.InRows ? "A press   B back\nLB / RB jump\nR-STICK turn\nY to FLY" : "A press   B back\nLB / RB aircraft\nR-STICK turn\nY to FLY", calm);
             Put(hints, !Plugin.Hints.Value || !(MapPad.Active || FilterWheel.Flying) ? null
                 : FilterWheel.Flying ? "R-STICK point, then let go to set   B close"
                 : mode == MapPad.State.Panels ? "D-PAD move   X press   HOLD X only this one   B back"
@@ -175,11 +179,12 @@ namespace CouchPilot
                 box.position = MapPad.Under.transform.position;
                 Put(under, Units.Name(u) + "\n" + Units.Place(u), Units.Hostile(u) ? hostile : calm);
             }
-            bool lit = mode == MapPad.State.Panels && Panels.Lit != null;
+            RectTransform framed = Hangar.Active ? Hangar.Lit : mode == MapPad.State.Panels ? Panels.Lit : null;
+            bool lit = framed != null;
             light.gameObject.SetActive(lit);
             if (lit)
             {
-                RectTransform t = Panels.Lit;
+                RectTransform t = framed;
                 light.position = t.TransformPoint(t.rect.center);
                 light.sizeDelta = Vector2.Scale(t.rect.size, new Vector2(t.lossyScale.x / light.lossyScale.x, t.lossyScale.y / light.lossyScale.y));
             }

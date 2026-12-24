@@ -17,7 +17,7 @@ namespace CouchPilot
         internal static void Tick()
         {
             EventSystem e = EventSystem.current;
-            if (!Plugin.Menus.Value || e == null || !e.sendNavigationEvents || !Pad.Ready || !CursorManager.Visible || DynamicMap.mapMaximized) { known.Clear(); return; }
+            if (Hangar.Active || !Plugin.Menus.Value || e == null || !e.sendNavigationEvents || !Pad.Ready || !CursorManager.Visible || DynamicMap.mapMaximized) { known.Clear(); return; }
             if (Time.unscaledTime < next) return;
             next = Time.unscaledTime + 0.05f;
 

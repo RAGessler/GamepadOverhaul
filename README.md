@@ -1,6 +1,6 @@
 # Couch Pilot
 
-Pick targets in Nuclear Option with a gamepad, without reaching for the mouse. Version 0.3.0, not released.
+Pick targets in Nuclear Option with a gamepad, without reaching for the mouse. Version 0.4.0, not released.
 
 | Button | Flying | Big map | Panels beside the map |
 |---|---|---|---|
@@ -21,6 +21,21 @@ Stick, trigger, fire and countermeasures keep working with the map open.
 - In the cockpit view the look slows down near a unit, and the target button takes the one nearest to the middle of the view. Only on a gamepad.
 - Menus and pop-ups always have a button selected, never one that quits, restarts or sells if there is another.
 - Moving the mouse gives the map back to the mouse.
+
+## Choosing and arming an aircraft
+
+A frame moves over everything a mouse could click. What is framed counts as pointed at, so weapon details and hints show as they do under a mouse.
+
+| Button | Aircraft menu |
+|---|---|
+| D-pad or left stick | move the frame; left/right on the fuel slider sets it |
+| A | press, or take what is framed in a list |
+| B | one step back: list, cargo or donate window, then the map |
+| LB / RB | previous / next aircraft; in a long list or the cargo list, jump by eight |
+| Right stick | turn the aircraft |
+| Y | to Fly, or to getting the aircraft first |
+
+Works with the cargo window of Cargo Manager Plus. Two things there still need a mouse: typing in the search box and dragging boxes to change the drop order.
 
 Ideas not built are in [DESIGN-IDEAS.md](DESIGN-IDEAS.md).
 

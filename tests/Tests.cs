@@ -22,6 +22,8 @@ internal static class Tests
         Is(Logic.Step(378f, 0f, 30f, 28f, 1, 0) < Logic.Step(305f, -82f, 120f, 28f, 1, 0), true, "the far end of the row before the row below");
         Is(Logic.Slow(120f, 100f, 0.6f), 1f, "full speed outside the circle"); Is(Logic.Slow(0f, 100f, 0.6f) < 0.55f && Logic.Slow(0f, 100f, 0.6f) > 0.15f, true, "slow on top of a unit, never stuck");
         Is(Logic.Slow(20f, 100f, 0.6f) < Logic.Slow(80f, 100f, 0.6f), true, "slower the closer"); Is(Logic.Slow(0f, 100f, 0f), 1f, "off means off"); Is(Logic.Slow(0f, 100f, 5f) > 0.1f, true, "never quite stopped");
+        Is(Logic.Step(300f, -120f, 60f, 20f, 0, -1) < 0f, true, "well aside is not below"); Is(Logic.Step(300f, -120f, 60f, 20f, 0, -1, true) > 0f, true, "unless asked loosely");
+        Is(Logic.Step(0f, -300f, 60f, 20f, 0, -1, true) < Logic.Step(300f, -120f, 60f, 20f, 0, -1, true), true, "and straight below still wins");
         var r = new Repeat(); Is(r.Fires(true, true, 0f), true, "at once"); Is(r.Fires(false, true, 0.2f), false, "not yet"); Is(r.Fires(false, true, 0.41f), true, "repeats"); Is(r.Fires(false, false, 9f), false, "let go");
         var p = new Press(); p.Tick(true, 0f, 0.3f); Is(p.Tapped, false, "no tap while held"); p.Tick(false, 0.1f, 0.3f); Is(p.Tapped, true, "tap");
         p.Tick(true, 1f, 0.3f); p.Tick(true, 1.31f, 0.3f); Is(p.HoldBegan && p.Holding, true, "hold"); p.Tick(false, 2f, 0.3f); Is(p.HoldEnded && !p.Tapped, true, "hold ends, no tap");

@@ -41,12 +41,12 @@ namespace CouchPilot
         }
 
         // Cost of moving the highlight to a box dx, dy away in a direction. Negative if it is not that way.
-        // wide and high are half the two boxes' sizes added up, so boxes that overlap are in the same row or column.
-        public static float Step(float dx, float dy, float wide, float high, int wayX, int wayY)
+        // wide and high are half the two boxes' sizes added up, so boxes that overlap are in the same row or column. Loose takes what is well aside too.
+        public static float Step(float dx, float dy, float wide, float high, int wayX, int wayY, bool loose = false)
         {
             float along = dx * wayX + dy * wayY, across = wayX != 0 ? Math.Abs(dy) : Math.Abs(dx);
             float gap = Math.Max(0f, along - (wayX != 0 ? wide : high)), aside = Math.Max(0f, across - (wayX != 0 ? high : wide));
-            if (along < 2f || aside > gap * 1.5f + 1f) return -1f;
+            if (along < 2f || aside > (loose ? along * 4f : gap * 1.5f + 1f)) return -1f;
             return gap + aside * 6f + across * 0.3f;
         }
     }

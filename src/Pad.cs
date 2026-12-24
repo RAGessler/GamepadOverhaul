@@ -26,6 +26,11 @@ namespace CouchPilot
 
         internal static readonly Key Left = new Key(), Right = new Key(), Above = new Key(), Below = new Key(), Panels = new Key(), Select = new Key(), Cancel = new Key();
         private static readonly Key[] All = { Left, Right, Above, Below, Panels, Select, Cancel };
+        // For menus. These have no other use there, so they are never blocked.
+        internal static readonly Key A = new Key(), B = new Key(), Y = new Key(), LB = new Key(), RB = new Key();
+        private static readonly Key[] Extra = { A, B, Y, LB, RB };
+        internal static Vector2 Move;
+        private static int moveX = -1, moveY = -1;
         private static int stickX = -1, stickY = -1;
         internal static Joystick Stick;
         internal static Vector2 Look;
@@ -41,6 +46,8 @@ namespace CouchPilot
             if (Stick != null && !Stick.isConnected) { Stick = null; Plugin.Log.LogInfo("Controller gone"); }
             if (Stick == null && Time.unscaledTime >= nextSearch) { nextSearch = Time.unscaledTime + 1f; Search(); }
             foreach (Key k in All) k.Read(Stick);
+            foreach (Key k in Extra) k.Read(Stick);
+            Move = Stick == null || moveX < 0 || moveY < 0 ? Vector2.zero : new Vector2(Stick.GetAxisById(moveX), Stick.GetAxisById(moveY));
             if (Stick != null && Stick.GetAnyButtonDown()) LastPress = Time.unscaledTime;
             Look = Stick == null ? Vector2.zero : new Vector2(Stick.GetAxisById(stickX), Stick.GetAxisById(stickY));
         }
@@ -55,6 +62,9 @@ namespace CouchPilot
                 Above.Id = Find(j, "D-Pad Up");
                 Below.Id = Find(j, "D-Pad Down");
                 Panels.Id = Find(j, Plugin.PanelButton.Value);
+                A.Id = Find(j, Plugin.PressButton.Value); B.Id = Find(j, Plugin.BackButton.Value); Y.Id = Find(j, "Y");
+                LB.Id = Find(j, "Left Shoulder"); RB.Id = Find(j, "Right Shoulder");
+                moveX = Find(j, "Left Stick X"); moveY = Find(j, "Left Stick Y");
                 stickX = Find(j, "Right Stick X");
                 stickY = Find(j, "Right Stick Y");
                 bool whole = Left.Id >= 0 && Right.Id >= 0 && Above.Id >= 0 && Below.Id >= 0 && Panels.Id >= 0 && stickX >= 0 && stickY >= 0;
@@ -148,6 +158,23 @@ namespace CouchPilot
             if (Blocked.Count == 0 || !Blocked.Contains(__0)) return true;
             __result = 0f;
             return false;
+        }
+    }
+
+    // Which hand has a screen that both the mouse and the gamepad can use: whichever was last on it.
+    internal sealed class Hand
+    {
+        internal bool Mouse;
+        private float way;
+        private int since;
+        internal void Start(bool mouse) { Mouse = mouse; way = 0f; since = Time.frameCount; }
+        internal void Tick(bool pad)
+        {
+            Rewired.Mouse m = ReInput.controllers.Mouse;
+            way = Mathf.Max(0f, way - 60f * Time.unscaledDeltaTime);
+            if (m != null) way += Mathf.Abs(m.GetAxisRaw(0)) + Mathf.Abs(m.GetAxisRaw(1));
+            if (!Mouse && Time.frameCount > since + 10 && (way > 25f || Input.GetMouseButtonDown(0) || Input.GetMouseButtonDown(1))) Mouse = true;
+            else if (Mouse && pad) { Mouse = false; way = 0f; }
         }
     }
 }

@@ -21,9 +21,8 @@ namespace CouchPilot
         private static Dictionary<Unit, UnitMapIcon> Icons { get { return (Dictionary<Unit, UnitMapIcon>)lookup.GetValue(Map); } }
         private static readonly Press left = new Press();
         private static readonly Repeat right = new Repeat();
-        private static bool wasOpen, mouse, moved, hid;
-        private static int opened;
-        private static float mouseWay;
+        private static bool wasOpen, moved, hid;
+        private static readonly Hand hand = new Hand();
         private static Unit held;              // the map stays on this one until the stick moves
         private static readonly List<Unit> round = new List<Unit>();
         private static int at = -1;
@@ -48,21 +47,16 @@ namespace CouchPilot
             bool open = Plugin.MapOn.Value && Pad.Ready && Map != null && DynamicMap.mapMaximized && (int)GameManager.gameState != 3;
             if (open && !wasOpen)
             {
-                mouse = !Pad.LastUsed;
-                opened = Time.frameCount; mouseWay = 0f; moved = false; held = null; goTo = null; round.Clear(); at = -1;
+                hand.Start(!Pad.LastUsed);
+                moved = false; held = null; goTo = null; round.Clear(); at = -1;
                 Pad.Bindings();
                 left.Drop();
             }
             wasOpen = open;
             if (!open || Screens.Busy) { if (Active) Leave(); Pad.Block(false, false); left.Tick(Pad.Left.Held, Time.unscaledTime, 0.3f); return; }
 
-            // Whichever hand was last on the map has it.
-            Mouse m = ReInput.controllers.Mouse;
-            mouseWay = Mathf.Max(0f, mouseWay - 60f * Time.unscaledDeltaTime);
-            if (m != null) mouseWay += Mathf.Abs(m.GetAxisRaw(0)) + Mathf.Abs(m.GetAxisRaw(1));
-            if (!mouse && Time.frameCount > opened + 10 && (mouseWay > 25f || Input.GetMouseButtonDown(0) || Input.GetMouseButtonDown(1))) mouse = true;
-            else if (mouse && (Pad.Look.magnitude > 0.4f || Pad.Left.Down || Pad.Right.Down || Pad.Above.Down || Pad.Below.Down || Pad.Panels.Down || (Pad.Select.Down && Pad.LastUsed))) { mouse = false; mouseWay = 0f; }
-            if (mouse) { if (Active) Leave(); Pad.Block(false, false); left.Tick(Pad.Left.Held, Time.unscaledTime, 0.3f); return; }
+            hand.Tick(Pad.Look.magnitude > 0.4f || Pad.Left.Down || Pad.Right.Down || Pad.Above.Down || Pad.Below.Down || Pad.Panels.Down || (Pad.Select.Down && Pad.LastUsed));
+            if (hand.Mouse) { if (Active) Leave(); Pad.Block(false, false); left.Tick(Pad.Left.Held, Time.unscaledTime, 0.3f); return; }
 
             if (Mode == State.Off) Mode = State.Map;
             // The game does not fire while a cursor shows, if the player has set it so. There is none to click with now.
