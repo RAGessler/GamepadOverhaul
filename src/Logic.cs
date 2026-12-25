@@ -47,6 +47,21 @@ namespace CouchPilot
             return 1f - Math.Min(1f, Math.Max(0f, strength)) * 0.8f * (1f - t * t);
         }
 
+        // A round step near this size: 1, 2 or 5 and as many noughts as it takes.
+        public static float Round(float size)
+        {
+            if (!(size > 0f)) return 1f;
+            double ten = Math.Pow(10.0, Math.Floor(Math.Log10(size) + 0.0001)), n = size / ten;
+            return (float)(ten * (n < 1.5 ? 1 : n < 3.5 ? 2 : n < 7.5 ? 5 : 10));
+        }
+
+        // The next mark that way on a scale with marks every so often.
+        public static float Notch(float value, float every, int way)
+        {
+            double at = (double)value / every;
+            return (float)((way > 0 ? Math.Floor(at + 0.01) + way : Math.Ceiling(at - 0.01) + way) * every);
+        }
+
         // Cost of moving the highlight to a box dx, dy away in a direction. Negative if it is not that way.
         // wide and high are half the two boxes' sizes added up, so boxes that overlap are in the same row or column. Loose takes what is well aside too.
         public static float Step(float dx, float dy, float wide, float high, int wayX, int wayY, bool loose = false)

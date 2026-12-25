@@ -27,8 +27,9 @@ namespace CouchPilot
         internal static readonly Key Left = new Key(), Right = new Key(), Above = new Key(), Below = new Key(), Panels = new Key(), Select = new Key(), Cancel = new Key();
         private static readonly Key[] All = { Left, Right, Above, Below, Panels, Select, Cancel };
         // For menus.
-        internal static readonly Key A = new Key(), B = new Key(), Y = new Key(), LB = new Key(), RB = new Key();
-        private static readonly Key[] Extra = { A, B, Y, LB, RB };
+        // Main selects, on the map and in every menu, as the same button does in flight. Second sends units on the map.
+        internal static readonly Key Main = new Key(), Second = new Key(), B = new Key(), Y = new Key(), LB = new Key(), RB = new Key();
+        private static readonly Key[] Extra = { Main, Second, B, Y, LB, RB };
         internal static Vector2 Move;
         private static int moveX = -1, moveY = -1;
         private static int stickX = -1, stickY = -1;
@@ -75,7 +76,7 @@ namespace CouchPilot
                 Above.Id = Find(j, "D-Pad Up");
                 Below.Id = Find(j, "D-Pad Down");
                 Panels.Id = Find(j, Plugin.PanelButton.Value);
-                A.Id = Find(j, Plugin.PressButton.Value); B.Id = Find(j, Plugin.BackButton.Value); Y.Id = Find(j, "Y");
+                Main.Id = Find(j, Plugin.SelectButton.Value); Second.Id = Find(j, Plugin.OrderButton.Value); B.Id = Find(j, Plugin.BackButton.Value); Y.Id = Find(j, "Y");
                 LB.Id = Find(j, "Left Shoulder"); RB.Id = Find(j, "Right Shoulder");
                 moveX = Find(j, "Left Stick X"); moveY = Find(j, "Left Stick Y");
                 stickX = Find(j, "Right Stick X");
@@ -127,8 +128,8 @@ namespace CouchPilot
             if (Stick == null) { lingering.Clear(); return; }
             foreach (Key k in All)
                 Hold(k, panels || Menus.Showing || (map && k != Select && k != Cancel) || (FilterWheel.Waiting && k == Above) || (Nozzles.Waiting && k == Panels) || (FilterWheel.Flying && k == Cancel));
-            // A is the trigger in flight. On the map and in menus it chooses, so it must never be both.
-            foreach (Key k in Extra) Hold(k, Menus.Showing || ((map || panels) && k == A));
+            // One of these is the trigger in flight. On the map and in menus they do something else, and must never do both.
+            foreach (Key k in Extra) Hold(k, Menus.Showing || ((map || panels) && (k == Main || k == Second)));
             if (map || panels) Blocked.Add("Fire"); // wherever it is: the game's own safety goes by a cursor, and there is none now
             if (map || panels || FilterWheel.Flying) { Add(stickX); Add(stickY); }
         }

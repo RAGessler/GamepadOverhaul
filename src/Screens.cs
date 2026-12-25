@@ -16,6 +16,8 @@ namespace CouchPilot
         private static readonly List<Image> slices = new List<Image>();
         private static readonly List<TextMeshProUGUI> words = new List<TextMeshProUGUI>();
         private static GameObject wheel, middleBack;
+        private static Canvas lightOrder;
+        private static Image edge;
         private static TMP_FontAsset font;
         private static float scale;
         private static bool withHud;
@@ -64,7 +66,8 @@ namespace CouchPilot
             under.rectTransform.pivot = new Vector2(1f, 0.5f);
             under.rectTransform.anchoredPosition = new Vector2(-26f, 0f);
             light = Holder("Highlight");
-            Image edge = Picture(light, Color.white);
+            lightOrder = light.gameObject.AddComponent<Canvas>();
+            edge = Picture(light, Color.white);
             edge.sprite = Frame(); edge.type = Image.Type.Sliced;
             edge.rectTransform.anchorMin = Vector2.zero; edge.rectTransform.anchorMax = Vector2.one; edge.rectTransform.sizeDelta = new Vector2(10f, 10f);
 
@@ -158,14 +161,22 @@ namespace CouchPilot
             filter.rectTransform.anchorMin = filter.rectTransform.anchorMax = new Vector2(0.5f, map ? 0.875f : 0.86f);
             Put(filter, f == null ? null : "FILTER: " + f, warn);
 
-            Put(side, !Plugin.Hints.Value || !Menus.Hangar ? null : Menus.InList ? "A take   B close\nLB / RB jump" : Menus.Carrying ? "D-PAD or L-STICK move\nLET GO of A to drop it\nB cancel" : Menus.Movable ? "A remove\nHOLD A to move it\nB back" : Menus.InRows ? "A press   B back\nLB / RB jump\nR-STICK turn\nY to FLY" : "A press   B back\nLB / RB aircraft\nR-STICK turn\nY to FLY", calm);
+            side.rectTransform.anchoredPosition = new Vector2(24f, Menus.Hangar ? -24f : -72f); // elsewhere the game writes its version up there
+            Put(side, !Plugin.Hints.Value || !Menus.Active || !withHud ? null
+                : Menus.Sliding ? "LEFT / RIGHT fine\nLB / RB coarse\nX done   B undo"
+                : !Menus.Hangar ? null
+                : Menus.InList ? "X take   B close\nLB / RB jump"
+                : Menus.Carrying ? "D-PAD or L-STICK move\nLET GO of X to drop it\nB cancel"
+                : Menus.Movable ? "X remove\nHOLD X to move it\nB back"
+                : Menus.InRows ? "X press   B back\nLB / RB jump\nR-STICK turn\nY to FLY"
+                : (Menus.OnSlider ? "X adjust" : "X press") + "   B back\nLB / RB aircraft\nR-STICK turn" + (Menus.OnPlane ? ", CLICK details" : "") + "\nY to FLY", calm);
             Put(hints, !Plugin.Hints.Value || !(MapPad.Active || FilterWheel.Flying) ? null
                 : FilterWheel.Flying ? "R-STICK choose   LET GO to set   B cancel"
-                : mode == MapPad.State.Panels ? "D-PAD move   A press   HOLD A only this one   B back"
+                : mode == MapPad.State.Panels ? "D-PAD move   X press   HOLD X only this one   B back"
                 : mode == MapPad.State.Wheel ? "R-STICK choose   LET GO to set"
-                : MapPad.Choosing ? (MapPad.Chosen(MapPad.Field) ? "A choose aircraft" : "A select airfield") + "   D-PAD next / zoom   R-STICK CLICK panels"
-                : MapPad.Commands ? "A select   X send here   HOLD X halt / go on   B drop   D-PAD next / zoom"
-                : "A target   B drop   D-PAD next / zoom   HOLD LEFT filters   R-STICK CLICK panels", calm);
+                : MapPad.Choosing ? (MapPad.Chosen(MapPad.Field) ? "X choose aircraft" : "X select airfield") + "   D-PAD next / zoom   R-STICK CLICK panels"
+                : MapPad.Commands ? "X select   A send here   HOLD A halt / go on   B drop   D-PAD next / zoom"
+                : "X target   B drop   D-PAD next / zoom   HOLD LEFT filters   R-STICK CLICK panels", calm);
 
             // The game frames its own targets, with their figures. No second frame on top of that.
             bool target = MapPad.Under != null && SceneSingleton<CombatHUD>.i.IsTargetSelected(MapPad.Under.unit);
@@ -189,6 +200,10 @@ namespace CouchPilot
             light.gameObject.SetActive(lit);
             if (lit)
             {
+                lightOrder.overrideSorting = true;
+                lightOrder.sortingOrder = Mathf.Max(500, (Menus.Active ? Menus.ListLayer : 0) + 1); // in front of an open list
+                edge.rectTransform.sizeDelta = Vector2.one * (Menus.Active && Menus.InList ? 2f : 10f); // rows stand close together there
+                edge.color = Menus.Active && Menus.Sliding ? warn : Color.white;
                 RectTransform t = framed;
                 light.position = Menus.OnScreen(t, t.rect.center);
                 Vector2 a = Menus.OnScreen(t, t.rect.min), z = Menus.OnScreen(t, t.rect.max);

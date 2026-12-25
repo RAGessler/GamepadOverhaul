@@ -14,7 +14,7 @@ namespace CouchPilot
     {
         internal enum State { Off, Map, Wheel, Panels }
         internal static State Mode;
-        internal static UnitMapIcon Under;     // the unit X would take
+        internal static UnitMapIcon Under;     // the unit the select button would take
         internal static AirbaseMapIcon Field;  // or the airfield, while there is no aircraft
 
         private static readonly FieldInfo offset = AccessTools.Field(typeof(DynamicMap), "positionOffset"), lookup = AccessTools.Field(typeof(DynamicMap), "iconLookup");
@@ -32,7 +32,7 @@ namespace CouchPilot
         internal static bool Active { get { return Mode != State.Off; } }
         internal static Vector3 Centre { get { RectTransform r = Map.mapBackground.rectTransform; return r.TransformPoint(r.rect.center); } }
         // Where the game's map code takes the mouse to be.
-        internal static Vector3 Pointer() { return Active && Map != null ? Centre : Input.mousePosition; }
+        internal static Vector3 Pointer() { return (Active || restoring) && Map != null ? Centre : Input.mousePosition; }
 
         internal static void Leave()
         {
@@ -55,7 +55,7 @@ namespace CouchPilot
             wasOpen = open;
             if (!open || Screens.Busy) { if (Active) Leave(); Pad.Block(false, false); left.Tick(Pad.Left.Held, Time.unscaledTime, 0.3f); return; }
 
-            hand.Tick(Pad.Look.magnitude > 0.4f || Pad.Left.Down || Pad.Right.Down || Pad.Above.Down || Pad.Below.Down || Pad.Panels.Down || (Pad.Select.Down && Pad.LastUsed));
+            hand.Tick(Pad.Look.magnitude > 0.4f || Pad.Left.Down || Pad.Right.Down || Pad.Above.Down || Pad.Below.Down || Pad.Panels.Down || ((Pad.Main.Down || Pad.Second.Down) && Pad.LastUsed));
             if (hand.Mouse) { if (Active) Leave(); Pad.Block(false, false); left.Tick(Pad.Left.Held, Time.unscaledTime, 0.3f); return; }
 
             if (Mode == State.Off) Mode = State.Map;
@@ -73,7 +73,7 @@ namespace CouchPilot
                 if (Pad.Panels.Down && Mode == State.Map && Panels.Open()) { Mode = State.Panels; Under = null; }
                 else if (left.HoldBegan) { Mode = State.Wheel; FilterWheel.Clear(); }
                 if (Mode == State.Wheel) Wheel();
-                else if (Mode == State.Map) { Move(); if (Pad.A.Down) Take(); }
+                else if (Mode == State.Map) { Move(); if (Pad.Main.Down) Take(); }
             }
             Orders();
             Pad.Block(true, Mode == State.Panels);
@@ -96,7 +96,7 @@ namespace CouchPilot
         private static void Orders()
         {
             go = false;
-            send.Tick(Pad.Select.Held, Time.unscaledTime, 0.4f);
+            send.Tick(Pad.Second.Held, Time.unscaledTime, 0.4f);
             if (Mode != State.Map || !Commands) { send.Drop(); return; }
             // No route of several points, which Shift seems to give on the mouse: it only draws one. The units go straight to the last.
             go = send.Tapped;
@@ -137,7 +137,10 @@ namespace CouchPilot
             if (x == 0f && y == 0f && on != null && (held != null || goTo != null || (moved && !Commands)))
             {
                 Vector2 off = on.transform.position - Centre;
-                if (off.magnitude > 0.5f) Shift(off * Mathf.Min(1f, (held != null || goTo != null ? 12f : 7f) * dt));
+                bool going = held != null || goTo != null;
+                // Gone to one with the D-pad, it goes all the way. Let go beside one, it is only drawn there from close by.
+                float pull = going ? 12f : off.magnitude < Screen.height * 0.06f * Plugin.MapSnap.Value ? 7f * Plugin.MapSnap.Value : 0f;
+                if (off.magnitude > 0.5f) Shift(off * Mathf.Min(1f, pull * dt));
             }
         }
 
@@ -272,15 +275,40 @@ namespace CouchPilot
             }
         }
 
-        // X takes the unit that is marked, not whatever else is near.
+        // The game goes back to its own zoom whenever the map closes.
+        private static float zoomed;
+        private static DynamicMap zoomedOn;
+        private static bool restoring;
+        [HarmonyPatch(typeof(DynamicMap), "Minimize")]
+        private static class ClosePatch
+        {
+            private static void Prefix(DynamicMap __instance)
+            {
+                if (!DynamicMap.mapMaximized || Units.Plane == null) return;
+                zoomed = __instance.GetZoomLevel(); zoomedOn = __instance;
+            }
+        }
+        [HarmonyPatch(typeof(DynamicMap), "Maximize")]
+        private static class OpenPatch
+        {
+            private static void Prefix(out bool __state) { __state = !DynamicMap.mapMaximized; }
+            private static void Postfix(DynamicMap __instance, bool __state)
+            {
+                // Not while choosing an airfield: that wants the whole map.
+                if (!__state || !DynamicMap.mapMaximized || !Plugin.KeepZoom.Value || zoomedOn != __instance || Units.Plane == null) return;
+                restoring = true;
+                try { __instance.SetZoomLevel(zoomed); }
+                finally { restoring = false; }
+            }
+        }
+
+        // This mod takes the unit that is marked, not whatever else is near.
         [HarmonyPatch(typeof(DynamicMap), "SelectFromMap")]
         private static class SelectPatch
         {
             private static bool Prefix()
             {
-                if (!Active) return true;
-                if (!Commands) Take(); // X sends them then, and A chooses
-                return false;
+                return !Active;
             }
         }
 

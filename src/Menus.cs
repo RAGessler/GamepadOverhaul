@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using HarmonyLib;
+using NuclearOption.MissionEditorScripts.Buttons;
 using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -47,6 +48,7 @@ namespace CouchPilot
         internal static void Leave()
         {
             LetGo(false);
+            slider = null;
             Point(null);
             Active = false; Lit = null; lit = null; list = null; before = null; flyUntil = 0f;
             if (hid) { hid = false; CursorManager.ForceHidden(false); }
@@ -66,7 +68,7 @@ namespace CouchPilot
             if (!open) { if (Active) Leave(); return; }
 
             int way = Way();
-            hand.Tick(way != 0 || Pad.Look.magnitude > 0.4f || Pad.A.Down || Pad.B.Down || Pad.Y.Down || Pad.LB.Down || Pad.RB.Down);
+            hand.Tick(way != 0 || Pad.Look.magnitude > 0.4f || Pad.Main.Down || Pad.Second.Down || Pad.B.Down || Pad.Y.Down || Pad.LB.Down || Pad.RB.Down);
             if (hand.Mouse) { if (Active) Leave(); held = way; return; }
             Active = true;
             if (!hid) { hid = true; CursorManager.ForceHidden(true); }
@@ -86,6 +88,7 @@ namespace CouchPilot
             float now = Time.unscaledTime;
             bool began = way != held;
             held = way;
+            if (Slide(began, way, now)) return;
             if (Carry(began && way != 0, now)) return;
             if (l.Fires(began && way == 4, way == 4, now)) Go(-1, 0);
             if (r.Fires(began && way == 2, way == 2, now)) Go(1, 0);
@@ -94,7 +97,8 @@ namespace CouchPilot
             if (lb.Fires(Pad.LB.Down, Pad.LB.Held && (InList || InRows), now)) Jump(-1);
             if (rb.Fires(Pad.RB.Down, Pad.RB.Held && (InList || InRows), now)) Jump(1);
             if (hangar && Pad.Y.Down && !InList) ToFly();
-            if (Pad.A.Down) Click();
+            if (OnPlane && Pad.Panels.Down) { details = !details; Point(lit); }
+            if (Pad.Main.Down) Click();
             else if (Pad.B.Down) Back();
         }
 
@@ -172,6 +176,8 @@ namespace CouchPilot
             EventSystem.current.RaycastAll(new PointerEventData(EventSystem.current) { position = at }, hits);
             return hits.Count > 0 && hits[0].gameObject.transform.IsChildOf(t);
         }
+        // The game draws an open list far above everything else.
+        internal static int ListLayer { get { Transform box = list == null ? null : list.transform.Find("Dropdown List"); Canvas c = box == null ? null : box.GetComponent<Canvas>(); return c == null ? 0 : c.sortingOrder; } }
         private static List<GameObject> Items()
         {
             Transform box = list.transform.Find("Dropdown List");
@@ -191,6 +197,10 @@ namespace CouchPilot
             Point(g);
         }
 
+        private static bool details;
+        private static readonly FieldInfo hintF = F(typeof(ShowHoverText), "hover");
+        internal static bool OnPlane { get { return hangar && lit != null && !InList && lit.GetComponentInParent<AircraftSelectionButton>() != null; } }
+
         // Tells the game what is pointed at, as a mouse would: the thing itself and everything it sits in.
         private static void Point(GameObject g)
         {
@@ -203,6 +213,12 @@ namespace CouchPilot
             for (Transform t = g.transform; t != null; t = t.parent) hovered.Add(t.gameObject);
             foreach (GameObject n in hovered.ToArray()) ExecuteEvents.Execute(n, e, ExecuteEvents.pointerEnterHandler);
             ExecuteEvents.Execute(g, e, ExecuteEvents.pointerMoveHandler); // places the hint
+            // A mouse passes over an aircraft or moves aside, but the frame always stays on one, and the hint would hide its neighbours.
+            if (OnPlane && !details) foreach (ShowHoverText t in g.GetComponentsInParent<ShowHoverText>())
+            {
+                HoverText hint = hintF.GetValue(t) as HoverText;
+                if (hint != null) hint.Hide(t);
+            }
             Tone(g);
         }
 
@@ -320,12 +336,6 @@ namespace CouchPilot
                 if (y != 0 && n >= 0 && n < items.Count) Light(items[n]);
                 return;
             }
-            Slider s = lit.GetComponent<Slider>();
-            if (s != null && x != 0)
-            {
-                s.value += x * (s.wholeNumbers ? 1f : (s.maxValue - s.minValue) * 0.05f);
-                return;
-            }
             Vector2 mine = Size(Lit);
             var costs = new List<KeyValuePair<float, GameObject>>();
             foreach (GameObject g in Near())
@@ -340,6 +350,42 @@ namespace CouchPilot
                 if (Reachable((RectTransform)c.Value.transform)) { Light(c.Value); return; }
         }
 
+        // ---- sliders: only once pressed, so that going past one changes nothing ----
+
+        private static Slider slider;
+        private static float slidFrom, slidSince;
+        internal static bool OnSlider { get { return lit != null && lit.GetComponent<Slider>() != null; } }
+        internal static bool Sliding { get { return slider != null; } }
+        private static bool Slide(bool began, int way, float now)
+        {
+            if (slider == null) return false;
+            if (lit != slider.gameObject) { slider = null; return false; }
+            if (Pad.B.Down) { slider.value = slidFrom; slider = null; return true; } // as it was
+            if (Pad.Main.Down) { slider = null; return true; }
+            if (began) slidSince = now;
+            int by = (r.Fires(began && way == 2, way == 2, now) ? 1 : 0) - (l.Fires(began && way == 4, way == 4, now) ? 1 : 0);
+            int far = (rb.Fires(Pad.RB.Down, Pad.RB.Held, now) ? 1 : 0) - (lb.Fires(Pad.LB.Down, Pad.LB.Held, now) ? 1 : 0);
+            if (by != 0) Set(by, 1f, now - slidSince > 1.2f ? 3 : 1); // faster when held on
+            if (far != 0) Set(far, 10f, 1);
+            return true;
+        }
+        private static void Set(int way, float times, int again)
+        {
+            float range = slider.maxValue - slider.minValue, step = Logic.Round(range / 100f) * times;
+            if (slider.wholeNumbers) step = Mathf.Max(1f, Mathf.Round(step));
+            for (; again > 0; again--)
+            {
+                float old = slider.value, to = old;
+                // Some settings round to marks of their own, so go on until it has moved.
+                for (int n = 0; n < 20 && Mathf.Abs(slider.value - old) < range * 0.0005f; n++)
+                {
+                    to = Mathf.Clamp(Logic.Notch(to, step, way), slider.minValue, slider.maxValue);
+                    slider.value = to;
+                    if (to == slider.minValue || to == slider.maxValue) break;
+                }
+            }
+        }
+
         // ---- things a mouse can drag, such as the boxes in the hold of Cargo Manager Plus ----
 
         private static readonly Press grip = new Press();
@@ -348,15 +394,15 @@ namespace CouchPilot
         internal static bool Carrying { get { return carried != null; } }
         internal static bool Movable { get { return lit != null && !InList && lit.GetComponent<IBeginDragHandler>() != null && lit.GetComponent<IDragHandler>() != null && lit.GetComponent<Slider>() == null; } }
 
-        // A short press is a click. Held, or pushed while held, it is picked up. True while A belongs to this.
+        // A short press is a click. Held, or pushed while held, it is picked up. True while the button belongs to this.
         private static bool Carry(bool pushed, float now)
         {
             if (carried == null)
             {
-                if (!Movable) { grip.Tick(Pad.A.Held, now, 0.3f); grip.Drop(); return false; }
-                grip.Tick(Pad.A.Held, now, 0.3f);
+                if (!Movable) { grip.Tick(Pad.Main.Held, now, 0.3f); grip.Drop(); return false; }
+                grip.Tick(Pad.Main.Held, now, 0.3f);
                 if (grip.Tapped) { Click(); return true; }
-                if (!grip.HoldBegan && !(pushed && Pad.A.Held && !Pad.A.Down)) return Pad.A.Held;
+                if (!grip.HoldBegan && !(pushed && Pad.Main.Held && !Pad.Main.Down)) return Pad.Main.Held;
                 grip.Drop();
                 load = lit;
                 carried = new PointerEventData(EventSystem.current) { button = PointerEventData.InputButton.Left, position = where, pressPosition = where, pointerEnter = lit, pointerPress = lit, pointerDrag = lit, dragging = true, eligibleForClick = true };
@@ -364,7 +410,7 @@ namespace CouchPilot
             }
             if (load == null || !load.activeInHierarchy) { carried = null; load = null; return true; }
             if (Pad.B.Down) { LetGo(false); return true; }
-            if (!Pad.A.Held) { LetGo(true); return true; }
+            if (!Pad.Main.Held) { LetGo(true); return true; }
 
             // The D-pad moves it by half its size, the stick as far as it is pushed.
             Vector2 step = Vector2.zero, half = Size((RectTransform)load.transform) / 2f, s = Pad.Move;
@@ -404,7 +450,8 @@ namespace CouchPilot
 
         private static void Click()
         {
-            if (lit.GetComponent<Slider>() != null) return;
+            Slider bar = lit.GetComponent<Slider>();
+            if (bar != null) { slider = bar; slidFrom = bar.value; return; }
             clickedAt = Time.unscaledTime;
             // If this opens something, the frame goes into it. In the aircraft menu only these two do.
             bool opens = !hangar || lit == ((Button)donateB.GetValue(menu)).gameObject || menu.GetComponentsInChildren<WeaponSelector>(false).Any(w => ((Button)cargoB.GetValue(w)).gameObject == lit);

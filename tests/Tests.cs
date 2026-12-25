@@ -35,6 +35,10 @@ internal static class Tests
             int want = from + way;
             if (want >= 0 && want < 11) Is(best, want, "mission list, one " + (way > 0 ? "down" : "up") + " from row " + from);
         }
+        Is(Logic.Round(0.01f), 0.01f, "one percent"); Is(Logic.Round(0.009f), 0.01f, "nearly"); Is(Logic.Round(0.025f), 0.02f, "a scale to 2.5"); Is(Logic.Round(1f), 1f, "a scale to 100"); Is(Logic.Round(0.6f), 0.5f, "a scale to 60"); Is(Logic.Round(50f), 50f, "a scale to 5000"); Is(Logic.Round(0f), 1f, "no scale");
+        float fuel = 0f; for (int i = 0; i < 100; i++) { fuel = Logic.Notch(fuel, 0.01f, 1); if (Math.Abs(fuel * 100f - (i + 1)) > 0.001f) Is(fuel, i + 1, "one percent at a time, up"); } Is(Math.Abs(fuel - 1f) < 0.0001f, true, "a hundred steps up");
+        for (int i = 0; i < 100; i++) fuel = Logic.Notch(fuel, 0.01f, -1); Is(Math.Abs(fuel) < 0.0001f, true, "a hundred steps down");
+        Is(Math.Abs(Logic.Notch(0.374f, 0.01f, 1) - 0.38f) < 0.0001f, true, "up to the next mark"); Is(Math.Abs(Logic.Notch(0.374f, 0.01f, -1) - 0.37f) < 0.0001f, true, "down to the next mark"); Is(Math.Abs(Logic.Notch(0.37f, 0.1f, 1) - 0.4f) < 0.0001f, true, "coarse, up");
         var r = new Repeat(); Is(r.Fires(true, true, 0f), true, "at once"); Is(r.Fires(false, true, 0.2f), false, "not yet"); Is(r.Fires(false, true, 0.41f), true, "repeats"); Is(r.Fires(false, false, 9f), false, "let go");
         var p = new Press(); p.Tick(true, 0f, 0.3f); Is(p.Tapped, false, "no tap while held"); p.Tick(false, 0.1f, 0.3f); Is(p.Tapped, true, "tap");
         p.Tick(true, 1f, 0.3f); p.Tick(true, 1.31f, 0.3f); Is(p.HoldBegan && p.Holding, true, "hold"); p.Tick(false, 2f, 0.3f); Is(p.HoldEnded && !p.Tapped, true, "hold ends, no tap");
