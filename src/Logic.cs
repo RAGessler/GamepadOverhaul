@@ -32,6 +32,13 @@ namespace CouchPilot
             y *= want / size;
         }
 
+        // Can letters of one brightness be read on a ground of another? Both 0 to 1, as the eye sees them.
+        public static bool Legible(float letters, float ground)
+        {
+            float hi = Math.Max(letters, ground), lo = Math.Min(letters, ground);
+            return (hi + 0.05f) / (lo + 0.05f) >= 2.5f;
+        }
+
         // How much of its speed a stick keeps near something to pick: all of it at the edge of the circle, the least on top of it.
         public static float Slow(float distance, float circle, float strength)
         {

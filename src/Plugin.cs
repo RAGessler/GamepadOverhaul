@@ -10,9 +10,9 @@ namespace CouchPilot
     [BepInPlugin("ragessler.couchpilot", "Couch Pilot", Version)]
     public class Plugin : BaseUnityPlugin
     {
-        internal const string Version = "0.4.1";
+        internal const string Version = "0.5.0";
         internal static ManualLogSource Log;
-        internal static ConfigEntry<bool> FlightWheel, MapOn, Hints, Closest, Menus, HangarOn;
+        internal static ConfigEntry<bool> FlightWheel, MapOn, Hints, Closest, MenusOn;
         internal static ConfigEntry<float> TextSize, MapSpeed, MapSlow, LookSlow;
         internal static ConfigEntry<string> FilterButton, PanelButton, PressButton, BackButton;
 
@@ -25,10 +25,9 @@ namespace CouchPilot
             FlightWheel = Config.Bind("Cockpit view", "FilterWheel", true, "Hold D-pad up in flight for the filter wheel. A tap still changes the countermeasure.");
             LookSlow = Config.Bind("Cockpit view", "SlowOverUnits", 0.6f, new ConfigDescription("How much the right stick slows down when a unit is near the middle of the view. 0 is off.", new AcceptableValueRange<float>(0f, 1f)));
             Closest = Config.Bind("Cockpit view", "TakeTheClosest", true, "On a gamepad the target button takes the unit nearest to the middle of the view. Off: the game's own choice, which also weighs distance and value.");
-            Menus = Config.Bind("Menus", "KeepASelection", true, "Keeps a button selected in menus and pop-ups, so that a gamepad is never stuck.");
-            HangarOn = Config.Bind("Menus", "AircraftMenu", true, "Own gamepad controls for choosing, arming and fuelling an aircraft.");
-            PressButton = Config.Bind("Buttons", "PressButton", "A", "Presses in the aircraft menu. Needs a restart.");
-            BackButton = Config.Bind("Buttons", "BackButton", "B", "One step back in the aircraft menu. Needs a restart.");
+            MenusOn = Config.Bind("Menus", "GamepadMenus", true, "A frame that moves over everything a mouse could click, in all menus but the mission editor.");
+            PressButton = Config.Bind("Buttons", "PressButton", "A", "Presses in menus. Needs a restart.");
+            BackButton = Config.Bind("Buttons", "BackButton", "B", "One step back in menus. Needs a restart.");
             Hints = Config.Bind("Map", "ShowButtonHints", true, "Show what the buttons do under the map.");
             TextSize = Config.Bind("Display", "TextSize", 1f, new ConfigDescription("Size of this mod's text. Turn it up for a TV.", new AcceptableValueRange<float>(0.6f, 2.5f)));
             FilterButton = Config.Bind("Buttons", "FilterButton", "D-Pad Left", "On the map: hold for the filter wheel, tap for the previous enemy. The log lists your controller's button names. Needs a restart.");
@@ -58,10 +57,9 @@ namespace CouchPilot
                 FilterWheel.Tick();
                 MapPad.Tick();
                 CockpitAim.Tick();
-                Hangar.Tick();
-                MenuPad.Tick();
+                Menus.Tick();
             }
-            catch (Exception ex) { Fail(ex); MapPad.Leave(); Hangar.Leave(); Pad.Block(false, false); }
+            catch (Exception ex) { Fail(ex); MapPad.Leave(); Menus.Leave(); Pad.Block(false, false); }
         }
         private void LateUpdate()
         {
@@ -74,6 +72,6 @@ namespace CouchPilot
             quiet = Time.unscaledTime + 10f;
             Plugin.Log.LogError(ex);
         }
-        private void OnDestroy() { MapPad.Leave(); Hangar.Leave(); }
+        private void OnDestroy() { MapPad.Leave(); Menus.Leave(); }
     }
 }

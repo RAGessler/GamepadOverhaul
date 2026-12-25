@@ -18,17 +18,19 @@ namespace CouchPilot
         private static GameObject wheel, middleBack;
         private static TMP_FontAsset font;
         private static float scale;
+        private static bool withHud;
 
         // A menu is up, so the pad is not ours.
         internal static bool Busy { get { return GameplayUI.GameIsPaused || LeaderboardMenu.IsOpen() || NuclearOption.MissionEditorScripts.InputFieldChecker.InsideInputField; } }
 
         private static bool Build()
         {
+            // In the main menu there is no HUD to take the letters from. Nothing is written there, only framed.
             CombatHUD hud = SceneSingleton<CombatHUD>.i;
-            if (hud == null) return false;
-            TextMeshProUGUI like = hud.GetComponentInChildren<TextMeshProUGUI>(true);
-            if (like == null) return false;
-            font = like.font;
+            TextMeshProUGUI like = hud == null ? null : hud.GetComponentInChildren<TextMeshProUGUI>(true);
+            font = like != null ? like.font : TMP_Settings.defaultFontAsset;
+            if (font == null) return false;
+            withHud = like != null;
             scale = Plugin.TextSize.Value;
             root = new GameObject("CouchPilotCanvas", typeof(RectTransform));
             Object.DontDestroyOnLoad(root);
@@ -140,8 +142,9 @@ namespace CouchPilot
 
         internal static void Draw()
         {
-            if (root != null && scale != Plugin.TextSize.Value) { Object.Destroy(root); root = null; }
-            bool playing = SceneSingleton<CombatHUD>.i != null && SceneSingleton<DynamicMap>.i != null && !Busy && (Units.Plane != null || MapPad.Active || Hangar.Active);
+            bool hud = SceneSingleton<CombatHUD>.i != null && SceneSingleton<DynamicMap>.i != null;
+            if (root != null && (scale != Plugin.TextSize.Value || (hud && !withHud))) { Object.Destroy(root); root = null; }
+            bool playing = Menus.Active || (hud && !Busy && (Units.Plane != null || MapPad.Active));
             if (!playing) { if (root != null && root.activeSelf) root.SetActive(false); return; }
             if (root == null && !Build()) return;
             if (!root.activeSelf) root.SetActive(true);
@@ -150,11 +153,11 @@ namespace CouchPilot
             bool map = DynamicMap.mapMaximized;
             MapPad.State mode = MapPad.Mode;
 
-            string f = Filters.Current();
+            string f = hud && !Busy && (Units.Plane != null || map) ? Filters.Current() : null;
             filter.rectTransform.anchorMin = filter.rectTransform.anchorMax = new Vector2(0.5f, map ? 0.875f : 0.86f);
             Put(filter, f == null ? null : "FILTER: " + f, warn);
 
-            Put(side, !Plugin.Hints.Value || !Hangar.Active ? null : Hangar.InList ? "A take   B close\nLB / RB jump" : Hangar.InRows ? "A press   B back\nLB / RB jump\nR-STICK turn\nY to FLY" : "A press   B back\nLB / RB aircraft\nR-STICK turn\nY to FLY", calm);
+            Put(side, !Plugin.Hints.Value || !Menus.Hangar ? null : Menus.InList ? "A take   B close\nLB / RB jump" : Menus.Carrying ? "D-PAD or L-STICK move\nLET GO of A to drop it\nB cancel" : Menus.Movable ? "A remove\nHOLD A to move it\nB back" : Menus.InRows ? "A press   B back\nLB / RB jump\nR-STICK turn\nY to FLY" : "A press   B back\nLB / RB aircraft\nR-STICK turn\nY to FLY", calm);
             Put(hints, !Plugin.Hints.Value || !(MapPad.Active || FilterWheel.Flying) ? null
                 : FilterWheel.Flying ? "R-STICK choose   LET GO to set   B cancel"
                 : mode == MapPad.State.Panels ? "D-PAD move   X press   HOLD X only this one   B back"
@@ -179,14 +182,15 @@ namespace CouchPilot
                 box.position = MapPad.Under.transform.position;
                 Put(under, Units.Name(u) + "\n" + Units.Place(u), Units.Hostile(u) ? hostile : calm);
             }
-            RectTransform framed = Hangar.Active ? Hangar.Lit : mode == MapPad.State.Panels ? Panels.Lit : null;
+            RectTransform framed = Menus.Active ? Menus.Lit : mode == MapPad.State.Panels ? Panels.Lit : null;
             bool lit = framed != null;
             light.gameObject.SetActive(lit);
             if (lit)
             {
                 RectTransform t = framed;
-                light.position = t.TransformPoint(t.rect.center);
-                light.sizeDelta = Vector2.Scale(t.rect.size, new Vector2(t.lossyScale.x / light.lossyScale.x, t.lossyScale.y / light.lossyScale.y));
+                light.position = Menus.OnScreen(t, t.rect.center);
+                Vector2 a = Menus.OnScreen(t, t.rect.min), z = Menus.OnScreen(t, t.rect.max);
+                light.sizeDelta = new Vector2(Mathf.Abs(z.x - a.x), Mathf.Abs(z.y - a.y)) / light.lossyScale.x;
             }
             wheel.SetActive(FilterWheel.Open);
             if (FilterWheel.Open)

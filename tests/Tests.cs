@@ -24,6 +24,17 @@ internal static class Tests
         Is(Logic.Slow(20f, 100f, 0.6f) < Logic.Slow(80f, 100f, 0.6f), true, "slower the closer"); Is(Logic.Slow(0f, 100f, 0f), 1f, "off means off"); Is(Logic.Slow(0f, 100f, 5f) > 0.1f, true, "never quite stopped");
         Is(Logic.Step(300f, -120f, 60f, 20f, 0, -1) < 0f, true, "well aside is not below"); Is(Logic.Step(300f, -120f, 60f, 20f, 0, -1, true) > 0f, true, "unless asked loosely");
         Is(Logic.Step(0f, -300f, 60f, 20f, 0, -1, true) < Logic.Step(300f, -120f, 60f, 20f, 0, -1, true), true, "and straight below still wins");
+        Is(Logic.Legible(1f, 0.9f), false, "white on near white"); Is(Logic.Legible(1f, 0.2f), true, "white on grey"); Is(Logic.Legible(0f, 0.9f), true, "black on white");
+        // A mission list as on the screen: rows 485 wide and 17 high, 18 apart, tabs 91 wide on their left, filter labels above.
+        for (int from = 0; from < 11; from++) foreach (int way in new[] { -1, 1 })
+        {
+            int best = -1; float least = float.MaxValue;
+            for (int to = 0; to < 11; to++) { float c = to == from ? -1f : Logic.Step(0f, (from - to) * 18f, 485f, 17f, 0, -way, true); if (c >= 0f && c < least) { least = c; best = to; } }
+            for (int tab = 0; tab < 7; tab++) { float c = Logic.Step(-290f, from * 18f - tab * 24f, 288f, 20f, 0, -way, true); if (c >= 0f && c < least) { least = c; best = 100 + tab; } }
+            for (int label = 0; label < 4; label++) { float c = Logic.Step(20f + label * 50f, from * 18f + 21f, 270f, 16f, 0, -way, true); if (c >= 0f && c < least) { least = c; best = 200 + label; } }
+            int want = from + way;
+            if (want >= 0 && want < 11) Is(best, want, "mission list, one " + (way > 0 ? "down" : "up") + " from row " + from);
+        }
         var r = new Repeat(); Is(r.Fires(true, true, 0f), true, "at once"); Is(r.Fires(false, true, 0.2f), false, "not yet"); Is(r.Fires(false, true, 0.41f), true, "repeats"); Is(r.Fires(false, false, 9f), false, "let go");
         var p = new Press(); p.Tick(true, 0f, 0.3f); Is(p.Tapped, false, "no tap while held"); p.Tick(false, 0.1f, 0.3f); Is(p.Tapped, true, "tap");
         p.Tick(true, 1f, 0.3f); p.Tick(true, 1.31f, 0.3f); Is(p.HoldBegan && p.Holding, true, "hold"); p.Tick(false, 2f, 0.3f); Is(p.HoldEnded && !p.Tapped, true, "hold ends, no tap");

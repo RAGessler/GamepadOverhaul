@@ -1,0 +1,547 @@
+using System.Collections.Generic;
+using System.Linq;
+using System.Reflection;
+using HarmonyLib;
+using TMPro;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.UI;
+
+namespace CouchPilot
+{
+    // The game's menus on a gamepad. A frame moves over everything a mouse could click. What is framed counts as pointed
+    // at, so it looks as it does under a mouse and the game shows the same details. The game's own way, "selected", has
+    // no colour of its own on most buttons: it glares on some, cannot be seen on others, and skips a few.
+    // The menu where an aircraft is chosen and armed has some buttons more.
+    internal static class Menus
+    {
+        internal static bool Active;
+        internal static bool Hangar { get { return Active && hangar; } }
+        private static bool hangar;                   // the aircraft menu is up
+        internal static RectTransform Lit;
+        internal static bool InList { get { return list != null; } }
+
+        private static AircraftSelectionMenu menu;
+        private static readonly Hand hand = new Hand();
+        private static GameObject lit;
+        private static readonly List<GameObject> hovered = new List<GameObject>();
+        private static readonly List<RaycastResult> hits = new List<RaycastResult>();
+        private static Vector2 where;
+        private static TMP_Dropdown list;              // the one that is open
+        private static bool wasOpen, hid, fresh;
+        private static float lostAt = -1f, openedAt, clickedAt = -9f, flyUntil;
+        private static readonly Repeat l = new Repeat(), r = new Repeat(), u = new Repeat(), d = new Repeat(), lb = new Repeat(), rb = new Repeat();
+        private static int held;                       // the direction the stick or the D-pad is pushed
+
+        private static readonly FieldInfo flyF = F(typeof(AircraftSelectionMenu), "flyButton"), donateF = F(typeof(AircraftSelectionMenu), "contributePanel"), donateB = F(typeof(AircraftSelectionMenu), "contributeButton"),
+            planesF = F(typeof(AircraftSelectionMenu), "aircraftInventoryMenu"), buyF = F(typeof(AircraftInventoryMenu), "buyButton"), askF = F(typeof(AircraftInventoryMenu), "requestButton"),
+            typeF = F(typeof(AircraftInventoryMenu), "selectedType"), buttonsF = F(typeof(AircraftInventoryMenu), "listAircraftButtons"),
+            cargoF = F(typeof(WeaponSelector), "cargoManagerUI"), cargoB = F(typeof(WeaponSelector), "cargoButton"),
+            angleF = F(typeof(CameraSelectionState), "orbitalAngle"), heightF = F(typeof(CameraSelectionState), "cameraHeight"), byHandF = F(typeof(CameraSelectionState), "manualViewMode");
+        private static FieldInfo F(System.Type t, string name) { return AccessTools.Field(t, name); }
+
+        [HarmonyPatch(typeof(AircraftSelectionMenu), "OnEnable")]
+        private static class OpenPatch { private static void Postfix(AircraftSelectionMenu __instance) { menu = __instance; } }
+
+        internal static void Leave()
+        {
+            LetGo(false);
+            Point(null);
+            Active = false; Lit = null; lit = null; list = null; before = null; flyUntil = 0f;
+            if (hid) { hid = false; CursorManager.ForceHidden(false); }
+            if (GameManager.eventSystem != null) GameManager.eventSystem.sendNavigationEvents = PlayerSettings.controllerMenuNavigation;
+        }
+
+        internal static void Tick()
+        {
+            bool plane = menu != null && menu.isActiveAndEnabled;
+            // Whenever the game wants a cursor, but for the map, which has its own controls, and the mission editor.
+            bool open = Plugin.MenusOn.Value && Pad.Ready && EventSystem.current != null && (int)CursorManager.GetFlags() != 0 && !DynamicMap.mapMaximized
+                && GameManager.gameState != GameState.Editor && !NuclearOption.MissionEditorScripts.InputFieldChecker.InsideInputField;
+            if (open && (!wasOpen || plane != hangar)) { if (!wasOpen) hand.Start(!Pad.LastUsed); fresh = true; lostAt = -1f; openedAt = Time.unscaledTime; before = null; list = null; path.Clear(); if (!wasOpen) wish = null; }
+            hangar = plane;
+            wasOpen = open;
+            if (!open) { if (Active) Leave(); return; }
+
+            int way = Way();
+            hand.Tick(way != 0 || Pad.Look.magnitude > 0.4f || Pad.A.Down || Pad.B.Down || Pad.Y.Down || Pad.LB.Down || Pad.RB.Down);
+            if (hand.Mouse) { if (Active) Leave(); held = way; return; }
+            Active = true;
+            if (!hid) { hid = true; CursorManager.ForceHidden(true); }
+            // The game's own stepping would move and press at the same time.
+            EventSystem.current.sendNavigationEvents = false;
+            GameObject chosen = EventSystem.current.currentSelectedGameObject;
+            if (chosen != null) { if (fresh) wish = chosen; EventSystem.current.SetSelectedGameObject(null); }
+
+            if (hangar) Turn();
+            WatchList();
+            Follow();
+            if (!Keep()) return;
+            // A bought aircraft can be flown a moment later, so that is where to go.
+            if (hangar && Time.unscaledTime < flyUntil && Usable(Fly)) { flyUntil = 0f; Light(Fly); }
+            where = Middle(Lit);
+
+            float now = Time.unscaledTime;
+            bool began = way != held;
+            held = way;
+            if (Carry(began && way != 0, now)) return;
+            if (l.Fires(began && way == 4, way == 4, now)) Go(-1, 0);
+            if (r.Fires(began && way == 2, way == 2, now)) Go(1, 0);
+            if (u.Fires(began && way == 1, way == 1, now)) Go(0, 1);
+            if (d.Fires(began && way == 3, way == 3, now)) Go(0, -1);
+            if (lb.Fires(Pad.LB.Down, Pad.LB.Held && (InList || InRows), now)) Jump(-1);
+            if (rb.Fires(Pad.RB.Down, Pad.RB.Held && (InList || InRows), now)) Jump(1);
+            if (hangar && Pad.Y.Down && !InList) ToFly();
+            if (Pad.A.Down) Click();
+            else if (Pad.B.Down) Back();
+        }
+
+        // 1 up, 2 right, 3 down, 4 left, from the D-pad or the left stick.
+        private static int Way()
+        {
+            if (Pad.Above.Held) return 1;
+            if (Pad.Right.Held) return 2;
+            if (Pad.Below.Held) return 3;
+            if (Pad.Left.Held) return 4;
+            Vector2 s = Pad.Move;
+            if (s.magnitude < (held == 0 ? 0.6f : 0.45f)) return 0;
+            return Mathf.Abs(s.x) > Mathf.Abs(s.y) ? (s.x > 0f ? 2 : 4) : (s.y > 0f ? 1 : 3);
+        }
+
+        // ---- what there is to go to ----
+
+        private static GameObject Fly { get { return ((Button)flyF.GetValue(menu)).gameObject; } }
+        private static Vector2 Middle(RectTransform t) { return OnScreen(t, t.rect.center); }
+        internal static Vector2 OnScreen(RectTransform t, Vector2 p)
+        {
+            Canvas c = t.GetComponentInParent<Canvas>();
+            c = c == null ? null : c.rootCanvas;
+            return RectTransformUtility.WorldToScreenPoint(c == null || c.renderMode == RenderMode.ScreenSpaceOverlay ? null : c.worldCamera, t.TransformPoint(p));
+        }
+        private static Vector2 Size(RectTransform t) { Vector2 s = OnScreen(t, t.rect.max) - OnScreen(t, t.rect.min); return new Vector2(Mathf.Abs(s.x), Mathf.Abs(s.y)); }
+
+        private static List<GameObject> Find() { return InList ? Items() : Near().Where(g => Reachable((RectTransform)g.transform)).ToList(); }
+        // Everything there is, also what is covered by something. Asking about that takes time, so only ask where it matters.
+        private static List<GameObject> Near()
+        {
+            // Unity keeps a list of all buttons, lists and sliders in use. Things that are clicked without being one of
+            // those are looked for in the menus, but not on the map, which has thousands.
+            var found = new HashSet<GameObject>();
+            Transform root = hangar ? menu.GetComponentInParent<Canvas>().rootCanvas.transform : null;
+            foreach (Selectable x in Selectable.allSelectablesArray)
+                if (x != null && Counts(x) && (root == null || x.transform.IsChildOf(root))) found.Add(x.gameObject);
+            if (hangar) Clickable(menu.transform, found);
+            else foreach (GraphicRaycaster r in Object.FindObjectsByType<GraphicRaycaster>(FindObjectsSortMode.None))
+            {
+                Canvas c = r.GetComponent<Canvas>();
+                if (!r.isActiveAndEnabled || c == null || !c.enabled || !c.isRootCanvas) continue;
+                if (c.GetComponentInChildren<DynamicMap>(true) == null) Clickable(c.transform, found);
+                else foreach (Transform t in c.transform) if (t.gameObject.activeInHierarchy && t.GetComponentInChildren<DynamicMap>(true) == null) Clickable(t, found);
+            }
+            return found.Where(g => Usable(g) && g.transform is RectTransform && ((RectTransform)g.transform).rect.width > 2f).ToList();
+        }
+        private static void Clickable(Transform under, HashSet<GameObject> found)
+        {
+            foreach (IPointerClickHandler h in under.GetComponentsInChildren<IPointerClickHandler>(false))
+            {
+                MonoBehaviour b = h as MonoBehaviour;
+                if (b != null && b.enabled && Counts(b) && !(b is MapIcon)) found.Add(b.gameObject);
+            }
+        }
+        // Text boxes need a keyboard, and the sheets behind a list or a window only close it, which B does.
+        private static bool Counts(MonoBehaviour b) { return !(b is Scrollbar) && !(b is TMP_InputField) && !(b is InputField) && b.GetType().Name != "ModalBackground" && b.name != "Blocker"; }
+        private static bool Usable(GameObject g)
+        {
+            if (g == null || !g.activeInHierarchy) return false;
+            Selectable s = g.GetComponent<Selectable>();
+            return s == null || (s.enabled && s.IsInteractable());
+        }
+        // Where a mouse click would land on it, or would after scrolling to it.
+        private static bool Reachable(RectTransform t)
+        {
+            Vector2 at = Middle(t);
+            ScrollRect s = t.GetComponentInParent<ScrollRect>();
+            if (s != null)
+            {
+                RectTransform view = s.viewport != null ? s.viewport : (RectTransform)s.transform;
+                if (!view.rect.Contains(view.InverseTransformPoint(t.TransformPoint(t.rect.center)))) return t.IsChildOf(s.content);
+            }
+            hits.Clear();
+            EventSystem.current.RaycastAll(new PointerEventData(EventSystem.current) { position = at }, hits);
+            return hits.Count > 0 && hits[0].gameObject.transform.IsChildOf(t);
+        }
+        private static List<GameObject> Items()
+        {
+            Transform box = list.transform.Find("Dropdown List");
+            return box == null ? new List<GameObject>() : box.GetComponentsInChildren<Toggle>(false).Select(t => t.gameObject).ToList();
+        }
+
+        // ---- the frame ----
+
+        private static void Light(GameObject g)
+        {
+            if (g == null) return;
+            lit = g;
+            Lit = (RectTransform)g.transform;
+            ScrollTo(Lit);
+            where = Middle(Lit);
+            lostAt = -1f;
+            Point(g);
+        }
+
+        // Tells the game what is pointed at, as a mouse would: the thing itself and everything it sits in.
+        private static void Point(GameObject g)
+        {
+            if (EventSystem.current == null) { hovered.Clear(); return; }
+            PointerEventData e = new PointerEventData(EventSystem.current) { position = where };
+            foreach (GameObject old in hovered) if (old != null) ExecuteEvents.Execute(old, e, ExecuteEvents.pointerExitHandler);
+            hovered.Clear();
+            if (g == null) return;
+            e.pointerEnter = g;
+            for (Transform t = g.transform; t != null; t = t.parent) hovered.Add(t.gameObject);
+            foreach (GameObject n in hovered.ToArray()) ExecuteEvents.Execute(n, e, ExecuteEvents.pointerEnterHandler);
+            ExecuteEvents.Execute(g, e, ExecuteEvents.pointerMoveHandler); // places the hint
+            Tone(g);
+        }
+
+        // On some buttons the game's own highlight is as white as the word on it, under a mouse too. Those get a little
+        // brighter instead, so that they can still be read.
+        private static void Tone(GameObject g)
+        {
+            Selectable s = g.GetComponent<Selectable>();
+            Graphic picture = s == null || s.transition != Selectable.Transition.ColorTint ? null : s.targetGraphic;
+            Graphic word = (Graphic)g.GetComponentInChildren<TMP_Text>() ?? g.GetComponentInChildren<Text>();
+            if (picture == null || word == null || picture == word) return;
+            Color lit = s.colors.highlightedColor * s.colors.colorMultiplier, calm = s.colors.normalColor * s.colors.colorMultiplier;
+            if (Logic.Legible(Bright(word.color), Bright(lit * picture.color))) return;
+            Color mild = Color.Lerp(calm, lit, 0.25f);
+            if (!Logic.Legible(Bright(word.color), Bright(mild * picture.color))) mild = calm;
+            picture.CrossFadeColor(mild, 0.05f, true, true);
+        }
+        // As seen in front of the dark the menus have behind them.
+        private static float Bright(Color c) { Color l = c.linear; return (0.2126f * l.r + 0.7152f * l.g + 0.0722f * l.b) * c.a + 0.02f * (1f - c.a); }
+
+        private static void ScrollTo(RectTransform t)
+        {
+            ScrollRect s = t.GetComponentInParent<ScrollRect>();
+            if (s == null || s.content == null || !t.IsChildOf(s.content)) return;
+            Canvas.ForceUpdateCanvases();
+            RectTransform view = s.viewport != null ? s.viewport : (RectTransform)s.transform;
+            Vector3 p = view.InverseTransformPoint(t.TransformPoint(t.rect.center));
+            float half = t.rect.height / 2f, up = p.y + half - view.rect.yMax, down = view.rect.yMin - (p.y - half);
+            if (up > 0f) s.content.anchoredPosition -= new Vector2(0f, up);
+            else if (down > 0f) s.content.anchoredPosition += new Vector2(0f, down);
+        }
+
+        // The first frame, and a new one when what was framed is gone.
+        private static bool Keep()
+        {
+            if (!fresh && Usable(lit)) { lostAt = -1f; return true; }
+            // The game makes the aircraft buttons anew just after opening, so start when they are in place, or start over.
+            if (hangar && Time.unscaledTime - openedAt < 1f) fresh = true;
+            if (fresh && Time.unscaledTime - openedAt < (hangar ? 0.2f : 0.05f)) return false;
+            if (fresh)
+            {
+                List<GameObject> all = Find();
+                GameObject first = null;
+                if (hangar)
+                {
+                    GameObject plane = Plane();
+                    first = Usable(Fly) ? Fly : plane == null ? null : all.FirstOrDefault(g => g.transform.IsChildOf(plane.transform) || plane.transform.IsChildOf(g.transform));
+                    if ((first == null || !all.Contains(first)) && Time.unscaledTime - openedAt < 2f) return false; // still being built
+                }
+                if (!hangar && wish != null && all.Contains(wish)) first = wish; // where the game itself starts
+                if (first == null || !all.Contains(first)) first = Choose(all);
+                wish = null;
+                if (first == null) return false;
+                fresh = false;
+                Light(first);
+                return true;
+            }
+            if (lostAt < 0f) lostAt = Time.unscaledTime;
+            if (before != null && Time.unscaledTime < clickedAt + 1f) return false; // something is opening
+            if (hangar && Buying && Usable(Fly)) { Light(Fly); return true; } // not to "sell" next to it
+            if (Time.unscaledTime - lostAt < (hangar && Buying ? 1.5f : 0.1f)) return false;
+            if (!InList && clickedName != null && Time.unscaledTime < clickedAt + 2f && clicked == null)
+            {
+                // Some buttons are made anew when pressed.
+                GameObject again = Near().Where(g => Words(g) == clickedName).OrderBy(g => (Middle((RectTransform)g.transform) - clickedAtSpot).sqrMagnitude).FirstOrDefault(g => Reachable((RectTransform)g.transform));
+                clickedName = null;
+                if (again != null) { Light(again); return true; }
+            }
+            if (!InList && !hangar && clicked != null && clicked == lit && lit.activeInHierarchy && Time.unscaledTime < clickedAt + 2f)
+            {
+                // Pressed, still there, but off now: a page that is chosen. On to what it lists.
+                var rows = Near().Where(Scrolls).GroupBy(g => g.GetComponentInParent<ScrollRect>()).OrderByDescending(g => g.Count()).FirstOrDefault();
+                clicked = null;
+                if (rows != null) { Light(Choose(rows)); return true; }
+            }
+            while (!InList && path.Count > 0) // a window has closed: back to what opened it
+            {
+                Window w = path[path.Count - 1];
+                // The main menu is made anew after the settings. Then it is the button with the same name.
+                GameObject from = w.Opener != null ? w.Opener : Near().FirstOrDefault(g => Words(g) == w.Name);
+                if (from == null && Time.unscaledTime - lostAt < 1.5f) return false;
+                Plugin.Log.LogDebug("window closed, back to " + (from == null ? "nothing" : from.name) + " for " + w.Name);
+                path.RemoveAt(path.Count - 1);
+                if (Usable(from) && Reachable((RectTransform)from.transform)) { Light(from); return true; }
+            }
+            GameObject near = (InList ? Items() : Near()).OrderBy(g => (Middle((RectTransform)g.transform) - where).sqrMagnitude).FirstOrDefault(g => InList || Reachable((RectTransform)g.transform));
+            if (near == null) return false;
+            Light(near);
+            return true;
+        }
+
+        // Where to start in a menu or pop-up: furthest up, then furthest left, but not on something that cannot be undone. With a mission picked, on starting it.
+        private static GameObject Choose(IEnumerable<GameObject> from)
+        {
+            return from.OrderBy(g => Words(g).Contains("start mission") ? 0 : Final(g) ? 2 : 1).ThenByDescending(g => Mathf.Round(Middle((RectTransform)g.transform).y / 20f)).ThenBy(g => Middle((RectTransform)g.transform).x).FirstOrDefault();
+        }
+        private static readonly string[] final = { "leave", "end game", "sell", "quit", "exit", "restart", "confirm", "kick", "delete", "remove", "reset", "clear", "yes" };
+        private static bool Final(GameObject g) { string w = Words(g); return final.Any(w.Contains); }
+        private static string Words(GameObject g)
+        {
+            TMP_Text t = g.GetComponentInChildren<TMP_Text>();
+            Text o = t == null ? g.GetComponentInChildren<Text>() : null;
+            return ((t != null ? t.text : o != null ? o.text : "") + " " + g.name).ToLowerInvariant();
+        }
+
+        private static AircraftInventoryMenu Planes { get { return (AircraftInventoryMenu)planesF.GetValue(menu); } }
+        private static bool Buying { get { return lit != null && (lit == ((Button)buyF.GetValue(Planes)).gameObject || lit == ((Button)askF.GetValue(Planes)).gameObject); } }
+        private static GameObject Plane()
+        {
+            object type = typeF.GetValue(Planes);
+            AircraftSelectionButton b = ((List<AircraftSelectionButton>)buttonsF.GetValue(Planes)).FirstOrDefault(x => x != null && (object)x.definition == type);
+            return b == null ? null : b.gameObject;
+        }
+
+        private static void Go(int x, int y)
+        {
+            if (InList)
+            {
+                List<GameObject> items = Items();
+                int n = items.IndexOf(lit) - y;
+                if (y != 0 && n >= 0 && n < items.Count) Light(items[n]);
+                return;
+            }
+            Slider s = lit.GetComponent<Slider>();
+            if (s != null && x != 0)
+            {
+                s.value += x * (s.wholeNumbers ? 1f : (s.maxValue - s.minValue) * 0.05f);
+                return;
+            }
+            Vector2 mine = Size(Lit);
+            var costs = new List<KeyValuePair<float, GameObject>>();
+            foreach (GameObject g in Near())
+            {
+                if (g == lit) continue;
+                RectTransform t = (RectTransform)g.transform;
+                Vector2 way = Middle(t) - where, both = (Size(t) + mine) / 2f;
+                float cost = Logic.Step(way.x, way.y, both.x, both.y, x, y, y != 0);
+                if (cost >= 0f) costs.Add(new KeyValuePair<float, GameObject>(cost, g));
+            }
+            foreach (KeyValuePair<float, GameObject> c in costs.OrderBy(c => c.Key))
+                if (Reachable((RectTransform)c.Value.transform)) { Light(c.Value); return; }
+        }
+
+        // ---- things a mouse can drag, such as the boxes in the hold of Cargo Manager Plus ----
+
+        private static readonly Press grip = new Press();
+        private static PointerEventData carried;       // the drag under way, told to the thing as a mouse would tell it
+        private static GameObject load;
+        internal static bool Carrying { get { return carried != null; } }
+        internal static bool Movable { get { return lit != null && !InList && lit.GetComponent<IBeginDragHandler>() != null && lit.GetComponent<IDragHandler>() != null && lit.GetComponent<Slider>() == null; } }
+
+        // A short press is a click. Held, or pushed while held, it is picked up. True while A belongs to this.
+        private static bool Carry(bool pushed, float now)
+        {
+            if (carried == null)
+            {
+                if (!Movable) { grip.Tick(Pad.A.Held, now, 0.3f); grip.Drop(); return false; }
+                grip.Tick(Pad.A.Held, now, 0.3f);
+                if (grip.Tapped) { Click(); return true; }
+                if (!grip.HoldBegan && !(pushed && Pad.A.Held && !Pad.A.Down)) return Pad.A.Held;
+                grip.Drop();
+                load = lit;
+                carried = new PointerEventData(EventSystem.current) { button = PointerEventData.InputButton.Left, position = where, pressPosition = where, pointerEnter = lit, pointerPress = lit, pointerDrag = lit, dragging = true, eligibleForClick = true };
+                ExecuteEvents.Execute(load, carried, ExecuteEvents.beginDragHandler);
+            }
+            if (load == null || !load.activeInHierarchy) { carried = null; load = null; return true; }
+            if (Pad.B.Down) { LetGo(false); return true; }
+            if (!Pad.A.Held) { LetGo(true); return true; }
+
+            // The D-pad moves it by half its size, the stick as far as it is pushed.
+            Vector2 step = Vector2.zero, half = Size((RectTransform)load.transform) / 2f, s = Pad.Move;
+            if (l.Fires(Pad.Left.Down, Pad.Left.Held, now)) step.x -= half.x;
+            if (r.Fires(Pad.Right.Down, Pad.Right.Held, now)) step.x += half.x;
+            if (u.Fires(Pad.Above.Down, Pad.Above.Held, now)) step.y += half.y;
+            if (d.Fires(Pad.Below.Down, Pad.Below.Held, now)) step.y -= half.y;
+            float x = s.x, y = s.y;
+            Logic.Curve(ref x, ref y, 0.2f);
+            step += new Vector2(x, y) * (Screen.height * 0.6f * Mathf.Min(Time.unscaledDeltaTime, 0.05f));
+            if (step != Vector2.zero)
+            {
+                Vector2 to = carried.position + step;
+                carried.delta = step;
+                carried.position = new Vector2(Mathf.Clamp(to.x, 0f, Screen.width), Mathf.Clamp(to.y, 0f, Screen.height));
+                ExecuteEvents.Execute(load, carried, ExecuteEvents.dragHandler);
+            }
+            return true;
+        }
+
+        private static void LetGo(bool there)
+        {
+            if (carried == null) return;
+            PointerEventData e = carried;
+            GameObject g = load;
+            carried = null; load = null;
+            if (g == null) return;
+            if (!there)
+            {
+                e.position = e.pressPosition; // back where it was, so nothing changes
+                ExecuteEvents.Execute(g, e, ExecuteEvents.dragHandler);
+            }
+            ExecuteEvents.Execute(g, e, ExecuteEvents.endDragHandler);
+        }
+
+        // ---- the buttons ----
+
+        private static void Click()
+        {
+            if (lit.GetComponent<Slider>() != null) return;
+            clickedAt = Time.unscaledTime;
+            // If this opens something, the frame goes into it. In the aircraft menu only these two do.
+            bool opens = !hangar || lit == ((Button)donateB.GetValue(menu)).gameObject || menu.GetComponentsInChildren<WeaponSelector>(false).Any(w => ((Button)cargoB.GetValue(w)).gameObject == lit);
+            before = opens && !InList ? new HashSet<GameObject>(Near()) : null;
+            clicked = lit; clickedName = Words(lit); clickedAtSpot = where; count = -1;
+            if (hangar && Buying && !Usable(Fly)) flyUntil = Time.unscaledTime + 3f;
+            PointerEventData e = new PointerEventData(EventSystem.current) { button = PointerEventData.InputButton.Left, position = where, pressPosition = where, clickCount = 1, pointerEnter = lit, pointerPress = lit };
+            ExecuteEvents.Execute(lit, e, ExecuteEvents.pointerDownHandler);
+            if (lit != null) ExecuteEvents.Execute(lit, e, ExecuteEvents.pointerUpHandler);
+            if (lit != null) ExecuteEvents.Execute(lit, e, ExecuteEvents.pointerClickHandler);
+            if (lit != null) Tone(lit);
+        }
+
+        // A list that opens takes the frame to the entry in force. One that closes gives it back.
+        private static void WatchList()
+        {
+            if (list != null && !list.IsExpanded) { GameObject back = list.gameObject; list = null; if (back.activeInHierarchy) Light(back); }
+            if (list != null || Time.unscaledTime > clickedAt + 1f) return;
+            list = Selectable.allSelectablesArray.OfType<TMP_Dropdown>().FirstOrDefault(x => x.IsExpanded);
+            if (list == null) return;
+            List<GameObject> items = Items();
+            Light(items.FirstOrDefault(i => i.GetComponent<Toggle>().isOn) ?? items.FirstOrDefault());
+        }
+
+        private static GameObject wish;
+        private static HashSet<GameObject> before;
+        private static GameObject clicked;       // what may be opening something
+        private static string clickedName;
+        private static Vector2 clickedAtSpot;
+        private static int count;                // of new things, to see when a page has settled
+        private static float countAt;
+        // The windows gone into, the last one on top.
+        private sealed class Window { internal GameObject Opener; internal string Name; internal Vector2 At; internal HashSet<GameObject> Inside; }
+        private static readonly List<Window> path = new List<Window>();
+        // Pages that another page has replaced since are not on the way back.
+        private static void Forget() { path.RemoveAll(w => !w.Inside.Any(Usable)); }
+        private static void Follow()
+        {
+            if (before == null || InList || Time.unscaledTime < clickedAt + 0.15f) return;
+            List<GameObject> now = Near().Where(g => !before.Contains(g) && !g.name.StartsWith("Tag ")).ToList(); // nor are labels to filter a list by
+            if (now.Count != count) { count = now.Count; countAt = Time.unscaledTime; }
+            if (Time.unscaledTime < countAt + 0.1f && Time.unscaledTime < clickedAt + 1f) return; // still filling up
+            if (now.Count > 1) now = now.Where(g => Reachable((RectTransform)g.transform)).ToList();
+            // One new button is something that showed up next to the old ones, two or more are a window.
+            if (now.Count > 1)
+            {
+                Forget();
+                Plugin.Log.LogDebug("into a window of " + now.Count + " from " + clickedName + ", " + path.Count + " above it");
+                path.Add(new Window { Opener = clicked, Name = clickedName, At = clickedAtSpot, Inside = new HashSet<GameObject>(now) });
+                // Into the list, if there is one.
+                var rows = now.Where(Scrolls).GroupBy(g => g.GetComponentInParent<ScrollRect>()).OrderByDescending(g => g.Count()).FirstOrDefault();
+                Light(rows != null ? Choose(rows) : (hangar ? now.FirstOrDefault(g => g.GetComponent<TMP_Dropdown>() != null) : null) ?? Choose(now));
+                before = null;
+            }
+            // Most of what was there is still there, so no page is coming.
+            else if (Time.unscaledTime > clickedAt + 1f || (Time.unscaledTime > clickedAt + 0.25f && before.Count(Usable) * 2 > before.Count)) before = null;
+        }
+        private static bool Scrolls(GameObject g) { ScrollRect s = g.GetComponentInParent<ScrollRect>(); return s != null && s.content != null && g.transform.IsChildOf(s.content); }
+        internal static bool InRows { get { return Lit != null && !InList && Scrolls(lit); } }
+        private static bool CargoOpen { get { return menu.GetComponentsInChildren<WeaponSelector>(false).Any(w => { var c = (CargoManagerUI)cargoF.GetValue(w); return c != null && c.gameObject.activeSelf; }); } }
+
+        private static void Jump(int way)
+        {
+            if (InRows)
+            {
+                Transform rows = lit.GetComponentInParent<ScrollRect>().content;
+                float x = where.x;
+                List<GameObject> column = Near().Where(g => g.transform.IsChildOf(rows) && Mathf.Abs(Middle((RectTransform)g.transform).x - x) < 4f).OrderByDescending(g => Middle((RectTransform)g.transform).y).ToList();
+                if (column.Count > 0) Light(column[Mathf.Clamp(column.IndexOf(lit) + way * 8, 0, column.Count - 1)]);
+                return;
+            }
+            if (InList)
+            {
+                List<GameObject> items = Items();
+                if (items.Count > 0) Light(items[Mathf.Clamp(items.IndexOf(lit) + way * 8, 0, items.Count - 1)]);
+                return;
+            }
+            if (!hangar || CargoOpen) return; // changing the aircraft now would throw the cargo away
+            if (way > 0) Planes.NextAircraft(); else Planes.PreviousAircraft();
+        }
+
+        private static void ToFly()
+        {
+            GameObject fly = Fly, buy = ((Button)buyF.GetValue(Planes)).gameObject, ask = ((Button)askF.GetValue(Planes)).gameObject;
+            Light(new[] { fly, ask, buy }.FirstOrDefault(Usable));
+        }
+
+        private static readonly string[] leave = { "cancel", "back", "close", "return" };
+        private static void Back()
+        {
+            if (InList) { list.Hide(); return; }
+            if (!hangar)
+            {
+                Forget();
+                Window w = path.Count > 0 ? path[path.Count - 1] : null;
+                List<GameObject> outs = Find().Where(g => { string t = Words(g); return leave.Any(t.Contains) && !t.Contains("background"); }).OrderBy(g => (Middle((RectTransform)g.transform) - where).sqrMagnitude).ToList();
+                Plugin.Log.LogDebug("back: " + path.Count + " windows, the last from " + (w == null || w.Opener == null ? "nothing" : w.Opener.name + (Usable(w.Opener) ? "" : " (off)")) + ", ways out " + string.Join(", ", outs.Select(g => g.name).ToArray()));
+                GameObject back = w == null ? outs.FirstOrDefault() : outs.FirstOrDefault(w.Inside.Contains);
+                if (w != null && back == null)
+                {
+                    // Nothing to close, it only stands beside the rest. Lists make their rows anew: then the one in that place.
+                    GameObject from = Usable(w.Opener) && Reachable((RectTransform)w.Opener.transform) ? w.Opener
+                        : Near().Where(g => !w.Inside.Contains(g) && (Middle((RectTransform)g.transform) - w.At).magnitude < Screen.height * 0.05f).OrderBy(g => (Middle((RectTransform)g.transform) - w.At).sqrMagnitude).FirstOrDefault(g => Reachable((RectTransform)g.transform));
+                    if (from != null) { path.RemoveAt(path.Count - 1); Light(from); return; }
+                }
+                if (back == null) back = outs.FirstOrDefault();
+                if (back != null) { Light(back); Click(); before = null; }
+                else if (GameplayUI.GameIsPaused && NuclearOption.UI.LeaderboardMenu.IsOpen()) SceneSingleton<NuclearOption.UI.LeaderboardMenu>.i.Close(); // as Escape does
+                return;
+            }
+            foreach (WeaponSelector w in menu.GetComponentsInChildren<WeaponSelector>(false))
+            {
+                CargoManagerUI cargo = (CargoManagerUI)cargoF.GetValue(w);
+                if (cargo == null || !cargo.gameObject.activeSelf) continue;
+                w.ManageCargo(); // the button that opened it closes it
+                Light(((Button)cargoB.GetValue(w)).gameObject);
+                return;
+            }
+            GameObject donate = (GameObject)donateF.GetValue(menu);
+            if (donate.activeInHierarchy) { donate.SetActive(false); Light(((Button)donateB.GetValue(menu)).gameObject); return; }
+            menu.ReturnToMap();
+        }
+
+        // The mouse turns the aircraft with the free look button held. The stick is too weak for what the game asks of a mouse.
+        private static void Turn()
+        {
+            Vector2 s = Pad.Look;
+            if (s.magnitude < 0.2f) return;
+            CameraSelectionState c = SceneSingleton<CameraStateManager>.i.selectionState;
+            float dt = Mathf.Min(Time.unscaledDeltaTime, 0.05f);
+            byHandF.SetValue(c, true);
+            angleF.SetValue(c, (float)angleF.GetValue(c) + s.x * 140f * dt);
+            heightF.SetValue(c, Mathf.Clamp01((float)heightF.GetValue(c) + s.y * 0.8f * dt));
+        }
+    }
+}
