@@ -9,7 +9,7 @@ if ($LASTEXITCODE) { throw "Test build failed" }
 & "$PSScriptRoot\dist\Tests.exe"
 if ($LASTEXITCODE) { throw "Tests failed" }
 $refs = @('mscorlib', 'netstandard', 'System', 'System.Core', 'UnityEngine', 'UnityEngine.CoreModule', 'UnityEngine.UI', 'UnityEngine.UIModule',
-    'UnityEngine.InputLegacyModule', 'UnityEngine.TextRenderingModule', 'Unity.TextMeshPro', 'Assembly-CSharp', 'Mirage', 'Rewired_Core' |
+    'UnityEngine.InputLegacyModule', 'UnityEngine.TextRenderingModule', 'Unity.TextMeshPro', 'Assembly-CSharp', 'Assembly-CSharp-firstpass', 'Mirage', 'Rewired_Core' |
     ForEach-Object { "$managed\$_.dll" }) + "$Game\BepInEx\core\BepInEx.dll", "$Game\BepInEx\core\0Harmony.dll"
 & $csc /nologo /noconfig /nostdlib+ /target:library /optimize+ /nowarn:1701,1702 "/out:$PSScriptRoot\dist\CouchPilot.dll" ($refs | ForEach-Object { "/reference:$_" }) "$PSScriptRoot\src\*.cs"
 if ($LASTEXITCODE) { throw "Build failed" }

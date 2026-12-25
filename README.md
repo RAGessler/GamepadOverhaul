@@ -1,12 +1,12 @@
 # Couch Pilot
 
-Pick targets in Nuclear Option with a gamepad, without reaching for the mouse. Version 0.7.0, not released.
+Pick targets in Nuclear Option with a gamepad, without reaching for the mouse. Version 0.8.0, not released.
 
 | Button | Flying | Big map | Panels beside the map |
 |---|---|---|---|
-| D-pad left | the game's wheel menu | tap: previous enemy, hold: filter wheel | move |
+| D-pad left | hold: filter wheel | hold: filter wheel, tap: previous enemy | move |
 | D-pad right | the game's weapon button | next enemy | move |
-| D-pad up | tap: countermeasure type, hold: filter wheel | zoom in | move |
+| D-pad up | tap: countermeasure type, hold: the game's wheel menu | zoom in | move |
 | D-pad down | gear | zoom out | move |
 | Right stick | look | move the map under the crosshair | |
 | X (Select) | target what you look at, as in the game | target the marked unit | press, hold on a filter: only this one |
@@ -17,7 +17,7 @@ Pick targets in Nuclear Option with a gamepad, without reaching for the mouse. V
 
 Stick and countermeasures keep working with the map open. The trigger does not: nothing fires there, and a button pressed in a menu does nothing in flight until it has been let go.
 
-- The filter wheel in flight: hold D-pad up, point with the right stick, let go of the D-pad to set. B cancels, and so does letting go without pointing.
+- The filter wheel, in flight and on the map: hold D-pad left, point with the right stick, let go of the D-pad to set. Letting go without pointing cancels, and in flight B does too.
 - Filters are the game's own. They hold on the HUD too, and the game drops targets a filter hides.
 - Without an aircraft, the map picks airfields: D-pad left/right steps through them, X selects one, X again opens the aircraft menu.
 - In the cockpit view the look slows down near a unit, and the target button takes the one nearest to the middle of the view. Only on a gamepad.
@@ -28,6 +28,18 @@ Stick and countermeasures keep working with the map open. The trigger does not: 
 - The map opens as far zoomed in as it was when it was closed (`RememberZoom`). The game starts over each time.
 - Once the stick is let go, the crosshair is drawn to a unit close by. `SnapToUnits` sets how strongly, 0 is off.
 - Moving the mouse gives the map back to the mouse.
+
+## Changing the buttons
+
+In the game: Settings, Controls, Edit Control Bindings. Couch Pilot is the first group in the list, and the buttons are set and saved there like the game's own. It can be done with the gamepad: X on a button, X on Replace, let go of everything, then press the new button.
+
+- The list opens on the gamepad you are holding.
+- These buttons share with the game's on purpose, because they count on the map and in menus, so the game does not ask whether to replace what is there. In flight only the filter wheel and the nozzles count.
+- Previous unit and filter wheel may share a button: a tap is the one, holding it the other.
+- Moving through menus is always the D-pad and the left stick. Moving the map is the right stick.
+- **The game's wheel menu** moves from D-pad left to D-pad up, because the filter wheel is on the left now. This happens once and only if it was on that button. A tap on up still changes the countermeasure. To move it: the row Radial Menu in the same list.
+- Restore Defaults in that list also brings back this mod's usual buttons.
+- Without the mod the game's own controls stay as they are. If you open and close that list without it, this mod's buttons are forgotten and start on their usual places again.
 
 ## Choosing and arming an aircraft
 
@@ -49,6 +61,6 @@ Works with the cargo window of Cargo Manager Plus. To change the drop order, hol
 
 Ideas not built are in [DESIGN-IDEAS.md](DESIGN-IDEAS.md).
 
-Settings: `BepInEx/config/ragessler.couchpilot.cfg`. For a TV further away, turn up `TextSize`.
+Buttons are set in the game. Everything else: `BepInEx/config/ragessler.couchpilot.cfg`. For a TV further away, turn up `TextSize`.
 
 Build: `build.ps1` (add `-Game <folder>`). It runs the tests first.

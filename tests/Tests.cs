@@ -7,6 +7,7 @@ internal static class Tests
     private static void Is(object got, object want, string what) { all++; if (!Equals(got, want)) { bad++; Console.WriteLine("FAIL " + what + ": got " + got + ", want " + want); } }
     private static int Main()
     {
+        Is(Logic.Short("D-Pad Left"), "LEFT", "D-pad left by name"); Is(Logic.Short("Right Stick Button"), "R-STICK CLICK", "stick click by name"); Is(Logic.Short("Left Shoulder"), "LB", "LB by name"); Is(Logic.Short("X"), "X", "X by name"); Is(Logic.Short("Right Trigger"), "RT", "RT by name");
         Is(Logic.Clock(0f), 12, "ahead"); Is(Logic.Clock(60f), 2, "2 o'clock"); Is(Logic.Clock(-90f), 9, "left"); Is(Logic.Clock(180f), 6, "behind");
         Is(Logic.Clock(-14f), 12, "just left of the nose"); Is(Logic.Clock(-16f), 11, "11 o'clock"); Is(Logic.Clock(359f), 12, "full turn");
         Is(Logic.Slice(0f, 1f, 8, 0.4f), 0, "up"); Is(Logic.Slice(1f, 0f, 8, 0.4f), 2, "right"); Is(Logic.Slice(0f, -1f, 8, 0.4f), 4, "down"); Is(Logic.Slice(-1f, 0f, 8, 0.4f), 6, "left slice");

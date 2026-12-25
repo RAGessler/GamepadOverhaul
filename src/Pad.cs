@@ -13,23 +13,50 @@ namespace CouchPilot
     {
         internal sealed class Key
         {
-            internal int Id = -1;
+            internal readonly List<int> At = new List<int>(); // the buttons or triggers it is on
+            internal Controls.Entry Entry;                    // set by the player in the controls screen
+            internal string Name;                             // or always this one
+            internal string Game;                             // or wherever the game has this
+            internal bool Usual;                              // read by its usual name: there is no entry for it, or menus could not be left without it
             internal bool Held, Down, Up;
             internal void Read(Joystick from)
             {
-                bool now = from != null && Id >= 0 && from.GetButtonById(Id);
+                bool now = from != null && (Usual || (Entry == null && Game == null) ? At.Any(from.GetButtonById) : ReInput.players.GetPlayer(0).GetButton(Action));
                 Down = now && !Held;
                 Up = !now && Held;
                 Held = now;
             }
+            internal int Action { get { return Entry != null ? Entry.Id : ReInput.mapping.GetActionId(Game); } }
+            internal bool Same(Key other) { return At.Any(other.At.Contains); }
         }
+        private static Key Fixed(string name) { return new Key { Name = name }; }
+        private static Key Theirs(string action) { return new Key { Game = action }; }
+        private static Key Set(string name, string label, string button, string like, Pole way = Pole.Positive) { return new Key { Entry = Controls.Add(name, label, button, like, way) }; }
 
-        internal static readonly Key Left = new Key(), Right = new Key(), Above = new Key(), Below = new Key(), Panels = new Key(), Select = new Key(), Cancel = new Key();
-        private static readonly Key[] All = { Left, Right, Above, Below, Panels, Select, Cancel };
-        // For menus.
+        // For going from one thing to the next in menus and panels.
+        internal static readonly Key Left = Fixed("D-Pad Left"), Right = Fixed("D-Pad Right"), Above = Fixed("D-Pad Up"), Below = Fixed("D-Pad Down");
+        // Wherever the player has put them in the game.
+        internal static readonly Key Select = Theirs("Select"), Cancel = Theirs("Cancel"), Wheel = Theirs(Controls.Wheel);
+        // This mod's own, in the order of the controls screen. Each starts on the button that has the game's action named last.
         // Main selects, on the map and in every menu, as the same button does in flight. Second sends units on the map.
-        internal static readonly Key Main = new Key(), Second = new Key(), B = new Key(), Y = new Key(), LB = new Key(), RB = new Key();
-        private static readonly Key[] Extra = { Main, Second, B, Y, LB, RB };
+        internal static readonly Key Main = Set("Select", "Select, press", "X", "Select"),
+            B = Set("Back", "Back in menus", "B", "Cancel"),
+            Filter = Set("Filter", "Filter wheel (hold)", "D-Pad Left", Controls.Wheel),
+            Before = Set("Previous", "Map: previous unit", "D-Pad Left", Controls.Wheel),
+            Next = Set("Next", "Map: next unit", "D-Pad Right", "Next Weapon"),
+            ZoomIn = Set("ZoomIn", "Map: zoom in", "D-Pad Up", "Next Countermeasure"),
+            ZoomOut = Set("ZoomOut", "Map: zoom out", "D-Pad Down", "Gear"),
+            Second = Set("Orders", "Map: send units", "A", "Fire"),
+            Panels = Set("Panels", "Map: side panels", "Right Stick Button", "Center"),
+            Nozzle = Set("Nozzles", "Turn nozzles (hold)", "Right Stick Button", "Center"),
+            Y = Set("Fly", "Aircraft: go to FLY", "Y", "Countermeasures"),
+            LB = Set("PageBack", "Menus: jump back", "Left Shoulder", "Throttle", Pole.Negative),
+            RB = Set("PageOn", "Menus: jump ahead", "Right Shoulder", "Throttle"),
+            Details = Set("Details", "Aircraft: details", "Right Stick Button", "Center");
+        private static readonly Key[] Ways = { Left, Right, Above, Below }, OnMap = { Filter, Before, Next, ZoomIn, ZoomOut, Panels, Main, Second }, InMenus = { B, Y, LB, RB, Details, Nozzle, Select, Cancel };
+        private static readonly Key[] All = Ways.Concat(OnMap).Concat(InMenus).Concat(new[] { Wheel }).ToArray();
+        internal static bool Known { get { return All.Length > 0; } } // the entries above exist once this class has been used
+        internal static bool Stale;                                   // the controls have changed
         internal static Vector2 Move;
         private static int moveX = -1, moveY = -1;
         private static int stickX = -1, stickY = -1;
@@ -58,8 +85,8 @@ namespace CouchPilot
             if (!ReInput.isReady) { Stick = null; return; }
             if (Stick != null && !Stick.isConnected) { Stick = null; Plugin.Log.LogInfo("Controller gone"); }
             if (Stick == null && Time.unscaledTime >= nextSearch) { nextSearch = Time.unscaledTime + 1f; Search(); }
+            if (Stale && Stick != null) Bindings();
             foreach (Key k in All) k.Read(Stick);
-            foreach (Key k in Extra) k.Read(Stick);
             Move = Stick == null || moveX < 0 || moveY < 0 ? Vector2.zero : new Vector2(Stick.GetAxisById(moveX), Stick.GetAxisById(moveY));
             if (Stick != null && Stick.GetAnyButtonDown()) LastPress = Time.unscaledTime;
             Look = Stick == null ? Vector2.zero : new Vector2(Stick.GetAxisById(stickX), Stick.GetAxisById(stickY));
@@ -71,17 +98,10 @@ namespace CouchPilot
         {
             foreach (Joystick j in ReInput.players.GetPlayer(0).controllers.Joysticks)
             {
-                Left.Id = Find(j, Plugin.FilterButton.Value);
-                Right.Id = Find(j, "D-Pad Right");
-                Above.Id = Find(j, "D-Pad Up");
-                Below.Id = Find(j, "D-Pad Down");
-                Panels.Id = Find(j, Plugin.PanelButton.Value);
-                Main.Id = Find(j, Plugin.SelectButton.Value); Second.Id = Find(j, Plugin.OrderButton.Value); B.Id = Find(j, Plugin.BackButton.Value); Y.Id = Find(j, "Y");
-                LB.Id = Find(j, "Left Shoulder"); RB.Id = Find(j, "Right Shoulder");
                 moveX = Find(j, "Left Stick X"); moveY = Find(j, "Left Stick Y");
                 stickX = Find(j, "Right Stick X");
                 stickY = Find(j, "Right Stick Y");
-                bool whole = Left.Id >= 0 && Right.Id >= 0 && Above.Id >= 0 && Below.Id >= 0 && Panels.Id >= 0 && stickX >= 0 && stickY >= 0;
+                bool whole = Ways.All(k => Find(j, k.Name) >= 0) && stickX >= 0 && stickY >= 0;
                 if (told.Add(j.name)) Plugin.Log.LogInfo((whole ? "Controller: " : "Not a gamepad this mod can use: ") + j.name + ", with " + string.Join(", ", j.ElementIdentifiers.Select(e => e.name).ToArray()));
                 if (!whole) continue;
                 Stick = j;
@@ -96,12 +116,14 @@ namespace CouchPilot
             return -1;
         }
 
-        // What the game does with each button now. Select and Cancel are wherever the player has put them.
+        // What each button does now, in the game and here.
         private static readonly Dictionary<int, List<string>> uses = new Dictionary<int, List<string>>();
+        internal static bool WheelShares;
         internal static void Bindings()
         {
+            Stale = false;
             uses.Clear();
-            Select.Id = Cancel.Id = -1;
+            foreach (Key k in All) k.At.Clear();
             foreach (ControllerMap map in ReInput.players.GetPlayer(0).controllers.maps.GetAllMaps(ControllerType.Joystick))
             {
                 if (map.controllerId != Stick.id || !map.enabled) continue;
@@ -112,10 +134,23 @@ namespace CouchPilot
                     List<string> list;
                     if (!uses.TryGetValue(m.elementIdentifierId, out list)) uses[m.elementIdentifierId] = list = new List<string>();
                     list.Add(act.name);
-                    if (act.name == "Select") Select.Id = m.elementIdentifierId;
-                    if (act.name == "Cancel") Cancel.Id = m.elementIdentifierId;
+                    foreach (Key k in All) if (k.Name == null && k.Action == m.actionId) k.At.Add(m.elementIdentifierId);
                 }
             }
+            foreach (Key k in All)
+            {
+                k.Usual = k.Entry != null && (!Controls.Ready || ((k == Main || k == B) && k.At.Count == 0));
+                string name = k.Usual ? k.Entry.Button : k.Name;
+                int id = name == null ? -1 : Find(Stick, name);
+                if (id >= 0) k.At.Add(id);
+            }
+            WheelShares = Wheel.At.Any(e => uses[e].Any(a => a != Controls.Wheel && !Controls.Ours(a)));
+        }
+        // What to call it on the screen.
+        internal static string Label(Key k)
+        {
+            ControllerElementIdentifier e = Stick == null || k.At.Count == 0 ? null : Stick.GetElementIdentifierById(k.At[0]);
+            return e == null ? "(no button)" : Logic.Short(e.name);
         }
 
         // The game's own use of these buttons is put aside while the map has them. Only the answer to "is it pressed"
@@ -126,10 +161,12 @@ namespace CouchPilot
         {
             Blocked.Clear();
             if (Stick == null) { lingering.Clear(); return; }
-            foreach (Key k in All)
-                Hold(k, panels || Menus.Showing || (map && k != Select && k != Cancel) || (FilterWheel.Waiting && k == Above) || (Nozzles.Waiting && k == Panels) || (FilterWheel.Flying && k == Cancel));
+            bool menus = Menus.Showing;
+            foreach (Key k in Ways) Hold(k, panels || menus);
             // One of these is the trigger in flight. On the map and in menus they do something else, and must never do both.
-            foreach (Key k in Extra) Hold(k, Menus.Showing || ((map || panels) && (k == Main || k == Second)));
+            foreach (Key k in OnMap) Hold(k, map || panels || menus || (FilterWheel.Waiting && k == Filter));
+            foreach (Key k in InMenus) Hold(k, menus || (panels && (k == Select || k == Cancel)) || (Nozzles.Waiting && k == Nozzle) || (FilterWheel.Flying && k == Cancel));
+            if (GameWheel.Waiting) foreach (int e in Wheel.At) foreach (string s in uses[e]) if (s != Controls.Wheel) Blocked.Add(s);
             if (map || panels) Blocked.Add("Fire"); // wherever it is: the game's own safety goes by a cursor, and there is none now
             if (map || panels || FilterWheel.Flying) { Add(stickX); Add(stickY); }
         }
@@ -139,7 +176,7 @@ namespace CouchPilot
         {
             if (want) lingering.Add(k);
             else if (!k.Held && !k.Up) lingering.Remove(k);
-            if (lingering.Contains(k)) Add(k.Id);
+            if (lingering.Contains(k)) foreach (int e in k.At) Add(e);
         }
         private static void Add(int id)
         {
@@ -156,28 +193,33 @@ namespace CouchPilot
             {
                 ParameterInfo[] p = m.GetParameters();
                 if (p.Length == 0 || p[0].ParameterType != typeof(string)) continue;
-                if (bools.Contains(m.Name) && m.ReturnType == typeof(bool)) { h.Patch(m, new HarmonyMethod(typeof(Pad), m.Name == "GetButtonDown" ? "NoPressDown" : m.Name == "GetButton" ? "NoPressHeld" : "NoPress")); n++; }
+                if (bools.Contains(m.Name) && m.ReturnType == typeof(bool)) { h.Patch(m, new HarmonyMethod(typeof(Pad), m.Name == "GetButtonDown" ? "NoPressDown" : m.Name == "GetButtonUp" ? "NoPressUp" : m.Name == "GetButton" ? "NoPressHeld" : m.Name == "GetButtonTimedPressDown" ? "NoPressLong" : "NoPress")); n++; }
                 else if (floats.Contains(m.Name) && m.ReturnType == typeof(float)) { h.Patch(m, new HarmonyMethod(typeof(Pad), "NoMove"), new HarmonyMethod(typeof(Pad), "Slower")); n++; }
             }
             if (n < 8) Plugin.Log.LogWarning("Only " + n + " of the controller questions found");
         }
-        // A press that was held back until it was clear that it is only a tap. The game gets it now, once.
-        private static readonly HashSet<string> late = new HashSet<string>();
+        // A press that was held back until it was clear that it is only a tap. The game gets it now, once, whether it
+        // acts on the press or on letting go.
+        private static readonly HashSet<string> late = new HashSet<string>(), lateUp = new HashSet<string>();
         private static float lateUntil;
         internal static void PassOn(Key k)
         {
-            late.Clear();
+            late.Clear(); lateUp.Clear();
             List<string> list;
-            if (uses.TryGetValue(k.Id, out list)) foreach (string s in list) late.Add(s);
+            foreach (int e in k.At) if (uses.TryGetValue(e, out list)) foreach (string s in list) if (s != Controls.Wheel) { late.Add(s); lateUp.Add(s); }
             lateUntil = Time.unscaledTime + 0.1f;
         }
-        private static bool NoPressDown(string __0, ref bool __result)
+        private static bool NoPressDown(string __0, ref bool __result) { return Late(late, __0, ref __result) && NoPress(__0, ref __result); }
+        private static bool NoPressUp(string __0, ref bool __result) { return Late(lateUp, __0, ref __result) && NoPress(__0, ref __result); }
+        private static bool Late(HashSet<string> from, string action, ref bool result)
         {
-            if (late.Count > 0 && late.Contains(__0))
-            {
-                late.Remove(__0);
-                if (Time.unscaledTime <= lateUntil) { __result = true; return false; }
-            }
+            if (from.Count == 0 || !from.Remove(action) || Time.unscaledTime > lateUntil) return true;
+            result = true;
+            return false;
+        }
+        private static bool NoPressLong(string __0, ref bool __result)
+        {
+            if (GameWheel.Shared && __0 == Controls.Wheel) { __result = GameWheel.Opens; return false; }
             return NoPress(__0, ref __result);
         }
         private static bool NoPressHeld(string __0, ref bool __result)

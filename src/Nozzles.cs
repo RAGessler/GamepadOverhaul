@@ -3,7 +3,7 @@ using UnityEngine;
 namespace CouchPilot
 {
     // Nozzles, ducts and wings that turn. The game sets them with the throttle while its "Axis Modifier" is held, which
-    // no gamepad has a button for. Here the right stick is that button while it is held in, so the left thumb goes on
+    // is on D-pad down unless the player has the gear there. Here the right stick is that button while it is held in, so the left thumb goes on
     // flying. A short press on it is still what it was, looking at the target.
     internal static class Nozzles
     {
@@ -24,16 +24,16 @@ namespace CouchPilot
 
         internal static void Tick()
         {
-            press.Tick(Pad.Panels.Held, Time.unscaledTime, Mathf.Max(0.2f, PlayerSettings.pressDelay));
+            press.Tick(Pad.Nozzle.Held, Time.unscaledTime, Mathf.Max(0.2f, PlayerSettings.pressDelay));
             if (!Plugin.NozzlesOn.Value || !Pad.Ready || DynamicMap.mapMaximized || MapPad.Active || Screens.Busy || !Turns(Units.Plane))
             {
                 Held = Waiting = false;
                 press.Drop();
                 return;
             }
-            Waiting = Pad.Panels.Held;
+            Waiting = Pad.Nozzle.Held;
             Held = press.Holding;
-            if (press.Tapped) Pad.PassOn(Pad.Panels);
+            if (press.Tapped) Pad.PassOn(Pad.Nozzle);
         }
     }
 }

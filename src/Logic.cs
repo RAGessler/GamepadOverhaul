@@ -62,6 +62,19 @@ namespace CouchPilot
             return (float)((way > 0 ? Math.Floor(at + 0.01) + way : Math.Ceiling(at - 0.01) + way) * every);
         }
 
+        // A button's name as it is said on this mod's hints.
+        public static string Short(string name)
+        {
+            string n = name.Trim().ToUpperInvariant();
+            if (n == "LEFT SHOULDER") return "LB";
+            if (n == "RIGHT SHOULDER") return "RB";
+            if (n == "LEFT TRIGGER") return "LT";
+            if (n == "RIGHT TRIGGER") return "RT";
+            if (n == "LEFT STICK BUTTON") return "L-STICK CLICK";
+            if (n == "RIGHT STICK BUTTON") return "R-STICK CLICK";
+            return n.StartsWith("D-PAD ") ? n.Substring(6) : n;
+        }
+
         // Cost of moving the highlight to a box dx, dy away in a direction. Negative if it is not that way.
         // wide and high are half the two boxes' sizes added up, so boxes that overlap are in the same row or column. Loose takes what is well aside too.
         public static float Step(float dx, float dy, float wide, float high, int wayX, int wayY, bool loose = false)

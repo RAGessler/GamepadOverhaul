@@ -162,21 +162,24 @@ namespace CouchPilot
             Put(filter, f == null ? null : "FILTER: " + f, warn);
 
             side.rectTransform.anchoredPosition = new Vector2(24f, Menus.Hangar ? -24f : -72f); // elsewhere the game writes its version up there
+            string x = Pad.Label(Pad.Main), back = Pad.Label(Pad.B), send = Pad.Label(Pad.Second), panels = Pad.Label(Pad.Panels), jump = Pad.Label(Pad.LB) + " / " + Pad.Label(Pad.RB);
+            string step = Pad.Before.Same(Pad.Left) && Pad.Next.Same(Pad.Right) && Pad.ZoomIn.Same(Pad.Above) && Pad.ZoomOut.Same(Pad.Below) ? "D-PAD next / zoom"
+                : Pad.Label(Pad.Before) + " / " + Pad.Label(Pad.Next) + " next   " + Pad.Label(Pad.ZoomIn) + " / " + Pad.Label(Pad.ZoomOut) + " zoom";
             Put(side, !Plugin.Hints.Value || !Menus.Active || !withHud ? null
-                : Menus.Sliding ? "LEFT / RIGHT fine\nLB / RB coarse\nX done   B undo"
+                : Menus.Sliding ? "LEFT / RIGHT fine\n" + jump + " coarse\n" + x + " done   " + back + " undo"
                 : !Menus.Hangar ? null
-                : Menus.InList ? "X take   B close\nLB / RB jump"
-                : Menus.Carrying ? "D-PAD or L-STICK move\nLET GO of X to drop it\nB cancel"
-                : Menus.Movable ? "X remove\nHOLD X to move it\nB back"
-                : Menus.InRows ? "X press   B back\nLB / RB jump\nR-STICK turn\nY to FLY"
-                : (Menus.OnSlider ? "X adjust" : "X press") + "   B back\nLB / RB aircraft\nR-STICK turn" + (Menus.OnPlane ? ", CLICK details" : "") + "\nY to FLY", calm);
+                : Menus.InList ? x + " take   " + back + " close\n" + jump + " jump"
+                : Menus.Carrying ? "D-PAD or L-STICK move\nLET GO of " + x + " to drop it\n" + back + " cancel"
+                : Menus.Movable ? x + " remove\nHOLD " + x + " to move it\n" + back + " back"
+                : Menus.InRows ? x + " press   " + back + " back\n" + jump + " jump\nR-STICK turn\n" + Pad.Label(Pad.Y) + " to FLY"
+                : x + (Menus.OnSlider ? " adjust   " : " press   ") + back + " back\n" + jump + " aircraft\nR-STICK turn" + (Menus.OnPlane ? "\n" + Pad.Label(Pad.Details) + " details" : "") + "\n" + Pad.Label(Pad.Y) + " to FLY", calm);
             Put(hints, !Plugin.Hints.Value || !(MapPad.Active || FilterWheel.Flying) ? null
-                : FilterWheel.Flying ? "R-STICK choose   LET GO to set   B cancel"
-                : mode == MapPad.State.Panels ? "D-PAD move   X press   HOLD X only this one   B back"
+                : FilterWheel.Flying ? "R-STICK choose   LET GO to set   " + Pad.Label(Pad.Cancel) + " cancel"
+                : mode == MapPad.State.Panels ? "D-PAD move   " + x + " press   HOLD " + x + " only this one   " + back + " back"
                 : mode == MapPad.State.Wheel ? "R-STICK choose   LET GO to set"
-                : MapPad.Choosing ? (MapPad.Chosen(MapPad.Field) ? "X choose aircraft" : "X select airfield") + "   D-PAD next / zoom   R-STICK CLICK panels"
-                : MapPad.Commands ? "X select   A send here   HOLD A halt / go on   B drop   D-PAD next / zoom"
-                : "X target   B drop   D-PAD next / zoom   HOLD LEFT filters   R-STICK CLICK panels", calm);
+                : MapPad.Choosing ? x + (MapPad.Chosen(MapPad.Field) ? " choose aircraft" : " select airfield") + "   " + step + "   " + panels + " panels"
+                : MapPad.Commands ? x + " select   " + send + " send here   HOLD " + send + " halt / go on   " + Pad.Label(Pad.Cancel) + " drop   " + step
+                : x + " target   " + Pad.Label(Pad.Cancel) + " drop   " + step + "   HOLD " + Pad.Label(Pad.Filter) + " filters   " + panels + " panels", calm);
 
             // The game frames its own targets, with their figures. No second frame on top of that.
             bool target = MapPad.Under != null && SceneSingleton<CombatHUD>.i.IsTargetSelected(MapPad.Under.unit);

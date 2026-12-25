@@ -63,9 +63,15 @@ namespace CouchPilot
                 && GameManager.gameState != GameState.Editor && !NuclearOption.MissionEditorScripts.InputFieldChecker.InsideInputField;
             if (open && (!wasOpen || plane != hangar)) { if (!wasOpen) hand.Start(!Pad.LastUsed); fresh = true; lostAt = -1f; openedAt = Time.unscaledTime; before = null; list = null; path.Clear(); if (!wasOpen) wish = null; }
             hangar = plane;
+            bool was = wasOpen;
             Showing = open;
             wasOpen = open;
             if (!open) { if (Active) Leave(); return; }
+            // The controls may be changing under our feet. The button the game is waiting for there must not press anything here.
+            if (Controls.ScreenOpen && Time.unscaledTime > look) { look = Time.unscaledTime + 0.3f; Pad.Stale = true; }
+            if (Controls.Asking) { asked = true; held = Way(); return; }
+            if (asked) { if (Pad.Stick.GetAnyButton() || Way() != 0) { held = Way(); return; } asked = false; Pad.Stale = true; }
+            if (!was) Pad.Stale = true;
 
             int way = Way();
             hand.Tick(way != 0 || Pad.Look.magnitude > 0.4f || Pad.Main.Down || Pad.Second.Down || Pad.B.Down || Pad.Y.Down || Pad.LB.Down || Pad.RB.Down);
@@ -97,11 +103,13 @@ namespace CouchPilot
             if (lb.Fires(Pad.LB.Down, Pad.LB.Held && (InList || InRows), now)) Jump(-1);
             if (rb.Fires(Pad.RB.Down, Pad.RB.Held && (InList || InRows), now)) Jump(1);
             if (hangar && Pad.Y.Down && !InList) ToFly();
-            if (OnPlane && Pad.Panels.Down) { details = !details; Point(lit); }
+            if (OnPlane && Pad.Details.Down) { details = !details; Point(lit); }
             if (Pad.Main.Down) Click();
             else if (Pad.B.Down) Back();
         }
 
+        private static float look;
+        private static bool asked;
         // 1 up, 2 right, 3 down, 4 left, from the D-pad or the left stick.
         private static int Way()
         {
@@ -288,6 +296,16 @@ namespace CouchPilot
                 clickedName = null; clicked = null;
                 if (again != null || rows != null) { Light(again ?? Choose(rows)); return true; }
             }
+            if (Controls.ScreenOpen)
+            {
+                List<GameObject> all = Near();
+                GameObject cell = Controls.Remembered(all);
+                if (cell != null && Reachable((RectTransform)cell.transform)) { Light(cell); return true; }
+                cell = Choose(all.Where(g => Reachable((RectTransform)g.transform)));
+                if (cell == null) return false;
+                Light(cell);
+                return true;
+            }
             while (!InList && path.Count > 0) // a window has closed: back to what opened it
             {
                 Window w = path[path.Count - 1];
@@ -307,7 +325,7 @@ namespace CouchPilot
         // Where to start in a menu or pop-up: furthest up, then furthest left, but not on something that cannot be undone. With a mission picked, on starting it.
         private static GameObject Choose(IEnumerable<GameObject> from)
         {
-            return from.OrderBy(g => Words(g).Contains("start mission") ? 0 : Final(g) ? 2 : 1).ThenByDescending(g => Mathf.Round(Middle((RectTransform)g.transform).y / 20f)).ThenBy(g => Middle((RectTransform)g.transform).x).FirstOrDefault();
+            return from.OrderBy(g => Controls.IsCell(g) ? 0 : 1).ThenBy(g => Words(g).Contains("start mission") ? 0 : Final(g) ? 2 : 1).ThenByDescending(g => Mathf.Round(Middle((RectTransform)g.transform).y / 20f)).ThenBy(g => Middle((RectTransform)g.transform).x).FirstOrDefault();
         }
         private static readonly string[] final = { "leave", "end game", "sell", "quit", "exit", "restart", "confirm", "kick", "delete", "remove", "reset", "clear", "yes" };
         private static bool Final(GameObject g) { string w = Words(g); return final.Any(w.Contains); }
@@ -453,6 +471,8 @@ namespace CouchPilot
             Slider bar = lit.GetComponent<Slider>();
             if (bar != null) { slider = bar; slidFrom = bar.value; return; }
             clickedAt = Time.unscaledTime;
+            inControls = Controls.ScreenOpen;
+            if (inControls && lit.GetComponent<Rewired.UI.ControlMapper.InputFieldInfo>() != null) Controls.Remember(lit, Near());
             // If this opens something, the frame goes into it. In the aircraft menu only these two do.
             bool opens = !hangar || lit == ((Button)donateB.GetValue(menu)).gameObject || menu.GetComponentsInChildren<WeaponSelector>(false).Any(w => ((Button)cargoB.GetValue(w)).gameObject == lit);
             before = opens && !InList ? new HashSet<GameObject>(Near()) : null;
@@ -477,6 +497,7 @@ namespace CouchPilot
         }
 
         private static GameObject wish;
+        private static bool inControls;          // pressed on the controls screen
         private static HashSet<GameObject> before;
         private static GameObject clicked;       // what may be opening something
         private static string clickedName;
@@ -505,7 +526,13 @@ namespace CouchPilot
             if (Time.unscaledTime < countAt + 0.1f && Time.unscaledTime < clickedAt + 1f) return; // still filling up
             if (now.Count > 1) now = now.Where(g => Reachable((RectTransform)g.transform)).ToList();
             // One new button is something that showed up next to the old ones, two or more are a window.
-            if (now.Count > 1)
+            if (now.Count > 1 && inControls && Controls.ScreenOpen)
+            {
+                // Its questions come and go in front of the list, and the frame returns to the place in question.
+                Light(Controls.Remembered(now) ?? Choose(now));
+                before = null;
+            }
+            else if (now.Count > 1)
             {
                 Forget();
                 int same = path.FindIndex(w => w.Among != null && w.Among == clickedAmong); // another page of the same set takes the place of the last
@@ -554,6 +581,13 @@ namespace CouchPilot
         private static void Back()
         {
             if (InList) { list.Hide(); return; }
+            if (Controls.ScreenOpen)
+            {
+                List<GameObject> outs = Find();
+                GameObject to = outs.FirstOrDefault(g => Words(g).Contains("cancel")) ?? outs.FirstOrDefault(g => Words(g).StartsWith("done"));
+                if (to != null) { Light(to); Click(); before = null; clicked = null; clickedName = null; }
+                return;
+            }
             if (!hangar)
             {
                 Forget();

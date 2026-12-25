@@ -20,7 +20,7 @@ namespace CouchPilot
         private static readonly FieldInfo offset = AccessTools.Field(typeof(DynamicMap), "positionOffset"), lookup = AccessTools.Field(typeof(DynamicMap), "iconLookup");
         private static Dictionary<Unit, UnitMapIcon> Icons { get { return (Dictionary<Unit, UnitMapIcon>)lookup.GetValue(Map); } }
         private static readonly Press left = new Press();
-        private static readonly Repeat right = new Repeat();
+        private static readonly Repeat right = new Repeat(), before = new Repeat();
         private static bool wasOpen, moved, hid;
         private static readonly Hand hand = new Hand();
         private static Unit held;              // the map stays on this one until the stick moves
@@ -53,20 +53,20 @@ namespace CouchPilot
                 left.Drop();
             }
             wasOpen = open;
-            if (!open || Screens.Busy) { if (Active) Leave(); Pad.Block(false, false); left.Tick(Pad.Left.Held, Time.unscaledTime, 0.3f); return; }
+            if (!open || Screens.Busy) { if (Active) Leave(); Pad.Block(false, false); left.Tick(Pad.Filter.Held, Time.unscaledTime, 0.3f); return; }
 
-            hand.Tick(Pad.Look.magnitude > 0.4f || Pad.Left.Down || Pad.Right.Down || Pad.Above.Down || Pad.Below.Down || Pad.Panels.Down || ((Pad.Main.Down || Pad.Second.Down) && Pad.LastUsed));
-            if (hand.Mouse) { if (Active) Leave(); Pad.Block(false, false); left.Tick(Pad.Left.Held, Time.unscaledTime, 0.3f); return; }
+            hand.Tick(Pad.Look.magnitude > 0.4f || Pad.Filter.Down || Pad.Before.Down || Pad.Next.Down || Pad.ZoomIn.Down || Pad.ZoomOut.Down || Pad.Panels.Down || (Mode == State.Panels && (Pad.Left.Down || Pad.Right.Down || Pad.Above.Down || Pad.Below.Down)) || ((Pad.Main.Down || Pad.Second.Down) && Pad.LastUsed));
+            if (hand.Mouse) { if (Active) Leave(); Pad.Block(false, false); left.Tick(Pad.Filter.Held, Time.unscaledTime, 0.3f); return; }
 
             if (Mode == State.Off) Mode = State.Map;
             // The game does not fire while a cursor shows, if the player has set it so. There is none to click with now.
             if (!hid) { hid = true; CursorManager.ForceHidden(true); }
 
-            left.Tick(Pad.Left.Held, Time.unscaledTime, 0.3f);
+            left.Tick(Pad.Filter.Held, Time.unscaledTime, 0.3f);
             if (Mode == State.Panels)
             {
                 left.Drop();
-                if (Pad.Panels.Down || Pad.Cancel.Down || !Panels.Tick()) { Panels.Close(); Mode = State.Map; }
+                if (Pad.Panels.Down || Pad.B.Down || Pad.Cancel.Down || !Panels.Tick()) { Panels.Close(); Mode = State.Map; }
             }
             else
             {
@@ -122,12 +122,14 @@ namespace CouchPilot
                 float slow = near == null ? 1f : Logic.Slow(((Vector2)(near.transform.position - Centre)).magnitude, Screen.height * 0.06f, Plugin.MapSlow.Value);
                 Shift(new Vector2(x, y) * (Screen.height * 0.9f * Plugin.MapSpeed.Value * slow * dt));
             }
-            if (Pad.Above.Held || Pad.Below.Held)
+            if (Pad.ZoomIn.Held || Pad.ZoomOut.Held)
             {
-                float zoom = Map.GetZoomLevel() * Mathf.Exp((Pad.Above.Held ? 1.6f : -1.6f) * dt);
+                float zoom = Map.GetZoomLevel() * Mathf.Exp((Pad.ZoomIn.Held ? 1.6f : -1.6f) * dt);
                 Map.SetZoomLevel(Mathf.Clamp(zoom, 1f, 40f));
             }
-            int way = (left.Tapped ? -1 : 0) + (right.Fires(Pad.Right.Down, Pad.Right.Held, Time.unscaledTime) ? 1 : 0);
+            // Back is a tap where the wheel has the same button, and goes on while held where it has one of its own.
+            bool back = Pad.Before.Same(Pad.Filter) ? left.Tapped : before.Fires(Pad.Before.Down, Pad.Before.Held, Time.unscaledTime);
+            int way = (back ? -1 : 0) + (right.Fires(Pad.Next.Down, Pad.Next.Held, Time.unscaledTime) ? 1 : 0);
             if (way != 0) { if (Choosing) StepField(way); else Step(way); }
 
             Field = Choosing ? NearestField() : null;
