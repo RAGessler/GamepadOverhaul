@@ -92,7 +92,7 @@ namespace CouchPilot
             if (r.Fires(Pad.Right.Down, Pad.Right.Held, now)) Go(1, 0);
             if (u.Fires(Pad.Above.Down, Pad.Above.Held, now)) Go(0, 1);
             if (d.Fires(Pad.Below.Down, Pad.Below.Held, now)) Go(0, -1);
-            press.Tick(Pad.Select.Held, now, 0.4f);
+            press.Tick(Pad.Select.Held || Pad.A.Held, now, 0.4f);
             if (press.Tapped) Click(PointerEventData.InputButton.Left);
             if (press.HoldBegan) Click(PointerEventData.InputButton.Right); // on a filter: only this one
             return true;

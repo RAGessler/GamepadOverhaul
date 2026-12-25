@@ -26,7 +26,7 @@ namespace CouchPilot
 
         internal static readonly Key Left = new Key(), Right = new Key(), Above = new Key(), Below = new Key(), Panels = new Key(), Select = new Key(), Cancel = new Key();
         private static readonly Key[] All = { Left, Right, Above, Below, Panels, Select, Cancel };
-        // For menus. These have no other use there, so they are never blocked.
+        // For menus.
         internal static readonly Key A = new Key(), B = new Key(), Y = new Key(), LB = new Key(), RB = new Key();
         private static readonly Key[] Extra = { A, B, Y, LB, RB };
         internal static Vector2 Move;
@@ -38,7 +38,19 @@ namespace CouchPilot
 
         internal static float LastPress;
         internal static bool Ready { get { return Stick != null; } }
-        internal static bool LastUsed { get { return Stick != null && ReInput.controllers.GetLastActiveController() == Stick; } }
+        // Used later than mouse and keyboard. Other things that Windows takes for a joystick, such as some keyboards, do not count.
+        internal static bool LastUsed { get { return Stick != null && usedAt >= otherAt; } }
+        private static float usedAt = -1f, otherAt, mouseWay;
+        private static void WhoIsIt()
+        {
+            float now = Time.unscaledTime;
+            if (Stick != null && (Stick.GetAnyButton() || Look.magnitude > 0.25f || Move.magnitude > 0.25f)) usedAt = now;
+            Mouse m = ReInput.controllers.Mouse;
+            Keyboard k = ReInput.controllers.Keyboard;
+            mouseWay = Mathf.Max(0f, mouseWay - 60f * Time.unscaledDeltaTime);
+            if (m != null) mouseWay += Mathf.Abs(m.GetAxisRaw(0)) + Mathf.Abs(m.GetAxisRaw(1));
+            if (mouseWay > 25f || (m != null && m.GetAnyButtonDown()) || (k != null && k.GetAnyButtonDown())) { otherAt = now; mouseWay = 0f; }
+        }
 
         internal static void Read()
         {
@@ -50,6 +62,7 @@ namespace CouchPilot
             Move = Stick == null || moveX < 0 || moveY < 0 ? Vector2.zero : new Vector2(Stick.GetAxisById(moveX), Stick.GetAxisById(moveY));
             if (Stick != null && Stick.GetAnyButtonDown()) LastPress = Time.unscaledTime;
             Look = Stick == null ? Vector2.zero : new Vector2(Stick.GetAxisById(stickX), Stick.GetAxisById(stickY));
+            WhoIsIt();
         }
 
         private static readonly HashSet<string> told = new HashSet<string>();
@@ -113,14 +126,19 @@ namespace CouchPilot
             Blocked.Clear();
             if (Stick == null) { lingering.Clear(); return; }
             foreach (Key k in All)
-            {
-                bool want = panels || (map && k != Select && k != Cancel) || (FilterWheel.Waiting && k == Above) || (FilterWheel.Flying && k == Cancel);
-                // A button still down from the map stays blocked until it has been let go, or letting go would do something.
-                if (want) lingering.Add(k);
-                else if (!k.Held && !k.Up) lingering.Remove(k);
-                if (lingering.Contains(k)) Add(k.Id);
-            }
+                Hold(k, panels || Menus.Showing || (map && k != Select && k != Cancel) || (FilterWheel.Waiting && k == Above) || (FilterWheel.Flying && k == Cancel));
+            // A is the trigger in flight. On the map and in menus it chooses, so it must never be both.
+            foreach (Key k in Extra) Hold(k, Menus.Showing || ((map || panels) && k == A));
+            if (map || panels) Blocked.Add("Fire"); // wherever it is: the game's own safety goes by a cursor, and there is none now
             if (map || panels || FilterWheel.Flying) { Add(stickX); Add(stickY); }
+        }
+        // A button still down from a menu stays blocked until it has been let go. The press that said "resume" would fire
+        // a missile otherwise, and letting go of B would drop a target.
+        private static void Hold(Key k, bool want)
+        {
+            if (want) lingering.Add(k);
+            else if (!k.Held && !k.Up) lingering.Remove(k);
+            if (lingering.Contains(k)) Add(k.Id);
         }
         private static void Add(int id)
         {

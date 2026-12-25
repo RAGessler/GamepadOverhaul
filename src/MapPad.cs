@@ -73,7 +73,7 @@ namespace CouchPilot
                 if (Pad.Panels.Down && Mode == State.Map && Panels.Open()) { Mode = State.Panels; Under = null; }
                 else if (left.HoldBegan) { Mode = State.Wheel; FilterWheel.Clear(); }
                 if (Mode == State.Wheel) Wheel();
-                else if (Mode == State.Map) Move();
+                else if (Mode == State.Map) { Move(); if (Pad.A.Down) Take(); }
             }
             Pad.Block(true, Mode == State.Panels);
         }
@@ -148,6 +148,12 @@ namespace CouchPilot
         {
             if (Chosen(Field)) SceneSingleton<GameplayUI>.i.SelectAircraft(); // the button below the map
             else { goTo = Field; Field.ClickIcon(MapIcon.ClickSource.Controller); }
+        }
+
+        private static void Take()
+        {
+            if (Mode == State.Map && Field != null) TakeField();
+            else if (Mode == State.Map && Under != null) Under.ClickIcon(MapIcon.ClickSource.Controller);
         }
 
         // Moves the view by so many pixels on the screen.
@@ -237,8 +243,7 @@ namespace CouchPilot
             private static bool Prefix()
             {
                 if (!Active) return true;
-                if (Mode == State.Map && Field != null) TakeField();
-                else if (Mode == State.Map && Under != null) Under.ClickIcon(MapIcon.ClickSource.Controller);
+                Take();
                 return false;
             }
         }

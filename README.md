@@ -1,6 +1,6 @@
 # Couch Pilot
 
-Pick targets in Nuclear Option with a gamepad, without reaching for the mouse. Version 0.4.1, not released.
+Pick targets in Nuclear Option with a gamepad, without reaching for the mouse. Version 0.5.0, not released.
 
 | Button | Flying | Big map | Panels beside the map |
 |---|---|---|---|
@@ -9,12 +9,12 @@ Pick targets in Nuclear Option with a gamepad, without reaching for the mouse. V
 | D-pad up | tap: countermeasure type, hold: filter wheel | zoom in | move |
 | D-pad down | gear | zoom out | move |
 | Right stick | look | move the map under the crosshair | |
-| X (Select) | as in the game | target the marked unit | press, hold on a filter: only this one |
+| A or X (Select) | A fires, X as in the game | target the marked unit | press, hold on a filter: only this one |
 | B (Cancel) | drop target | drop target | back to the map |
 | Right stick click | as in the game | step into the panels | back to the map |
 | Left stick click (Map) | open the map | close it | close it |
 
-Stick, trigger, fire and countermeasures keep working with the map open.
+Stick and countermeasures keep working with the map open. The trigger does not: A chooses there, and a button pressed in a menu does nothing in flight until it has been let go.
 
 - The filter wheel in flight: hold D-pad up, point with the right stick, let go of the D-pad to set. B cancels, and so does letting go without pointing.
 - Filters are the game's own. They hold on the HUD too, and the game drops targets a filter hides.
@@ -36,7 +36,9 @@ A frame moves over everything a mouse could click. What is framed counts as poin
 | Right stick | turn the aircraft |
 | Y | to Fly, or to getting the aircraft first |
 
-Works with the cargo window of Cargo Manager Plus. Two things there still need a mouse: typing in the search box and dragging boxes to change the drop order.
+All other menus work the same way: main menu, pause menu, settings, mission list and pop-ups.
+
+Works with the cargo window of Cargo Manager Plus. To change the drop order, hold A on a box in the hold, move it with the D-pad or left stick and let go. B cancels, a short press removes the unit. One thing there still needs a keyboard: typing in the search box.
 
 Ideas not built are in [DESIGN-IDEAS.md](DESIGN-IDEAS.md).
 

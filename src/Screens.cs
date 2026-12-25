@@ -160,10 +160,10 @@ namespace CouchPilot
             Put(side, !Plugin.Hints.Value || !Menus.Hangar ? null : Menus.InList ? "A take   B close\nLB / RB jump" : Menus.Carrying ? "D-PAD or L-STICK move\nLET GO of A to drop it\nB cancel" : Menus.Movable ? "A remove\nHOLD A to move it\nB back" : Menus.InRows ? "A press   B back\nLB / RB jump\nR-STICK turn\nY to FLY" : "A press   B back\nLB / RB aircraft\nR-STICK turn\nY to FLY", calm);
             Put(hints, !Plugin.Hints.Value || !(MapPad.Active || FilterWheel.Flying) ? null
                 : FilterWheel.Flying ? "R-STICK choose   LET GO to set   B cancel"
-                : mode == MapPad.State.Panels ? "D-PAD move   X press   HOLD X only this one   B back"
+                : mode == MapPad.State.Panels ? "D-PAD move   A press   HOLD A only this one   B back"
                 : mode == MapPad.State.Wheel ? "R-STICK choose   LET GO to set"
-                : MapPad.Choosing ? (MapPad.Chosen(MapPad.Field) ? "X choose aircraft" : "X select airfield") + "   D-PAD next / zoom   R-STICK CLICK panels"
-                : "X target   B drop   D-PAD next / zoom   HOLD LEFT filters   R-STICK CLICK panels", calm);
+                : MapPad.Choosing ? (MapPad.Chosen(MapPad.Field) ? "A choose aircraft" : "A select airfield") + "   D-PAD next / zoom   R-STICK CLICK panels"
+                : "A target   B drop   D-PAD next / zoom   HOLD LEFT filters   R-STICK CLICK panels", calm);
 
             // The game frames its own targets, with their figures. No second frame on top of that.
             bool target = MapPad.Under != null && SceneSingleton<CombatHUD>.i.IsTargetSelected(MapPad.Under.unit);

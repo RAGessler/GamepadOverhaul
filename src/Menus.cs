@@ -16,6 +16,7 @@ namespace CouchPilot
     internal static class Menus
     {
         internal static bool Active;
+        internal static bool Showing;                  // a menu is up, whoever has it
         internal static bool Hangar { get { return Active && hangar; } }
         private static bool hangar;                   // the aircraft menu is up
         internal static RectTransform Lit;
@@ -60,6 +61,7 @@ namespace CouchPilot
                 && GameManager.gameState != GameState.Editor && !NuclearOption.MissionEditorScripts.InputFieldChecker.InsideInputField;
             if (open && (!wasOpen || plane != hangar)) { if (!wasOpen) hand.Start(!Pad.LastUsed); fresh = true; lostAt = -1f; openedAt = Time.unscaledTime; before = null; list = null; path.Clear(); if (!wasOpen) wish = null; }
             hangar = plane;
+            Showing = open;
             wasOpen = open;
             if (!open) { if (Active) Leave(); return; }
 
@@ -262,26 +264,20 @@ namespace CouchPilot
             if (before != null && Time.unscaledTime < clickedAt + 1f) return false; // something is opening
             if (hangar && Buying && Usable(Fly)) { Light(Fly); return true; } // not to "sell" next to it
             if (Time.unscaledTime - lostAt < (hangar && Buying ? 1.5f : 0.1f)) return false;
-            if (!InList && clickedName != null && Time.unscaledTime < clickedAt + 2f && clicked == null)
+            if (!InList && !hangar && clickedName != null && Time.unscaledTime < clickedAt + 2f && (clicked == null || (clicked == lit && lit.activeInHierarchy)))
             {
-                // Some buttons are made anew when pressed.
+                // Made anew when pressed: the one with the same name. Off now: a page that is chosen, so on to what it lists.
                 GameObject again = Near().Where(g => Words(g) == clickedName).OrderBy(g => (Middle((RectTransform)g.transform) - clickedAtSpot).sqrMagnitude).FirstOrDefault(g => Reachable((RectTransform)g.transform));
-                clickedName = null;
-                if (again != null) { Light(again); return true; }
-            }
-            if (!InList && !hangar && clicked != null && clicked == lit && lit.activeInHierarchy && Time.unscaledTime < clickedAt + 2f)
-            {
-                // Pressed, still there, but off now: a page that is chosen. On to what it lists.
-                var rows = Near().Where(Scrolls).GroupBy(g => g.GetComponentInParent<ScrollRect>()).OrderByDescending(g => g.Count()).FirstOrDefault();
-                clicked = null;
-                if (rows != null) { Light(Choose(rows)); return true; }
+                var rows = again != null || !Chosen() ? null : Near().Where(Scrolls).GroupBy(g => g.GetComponentInParent<ScrollRect>()).OrderByDescending(g => g.Count()).FirstOrDefault();
+                clickedName = null; clicked = null;
+                if (again != null || rows != null) { Light(again ?? Choose(rows)); return true; }
             }
             while (!InList && path.Count > 0) // a window has closed: back to what opened it
             {
                 Window w = path[path.Count - 1];
                 // The main menu is made anew after the settings. Then it is the button with the same name.
                 GameObject from = w.Opener != null ? w.Opener : Near().FirstOrDefault(g => Words(g) == w.Name);
-                if (from == null && Time.unscaledTime - lostAt < 1.5f) return false;
+                if ((from == null || !Usable(from) || !Reachable((RectTransform)from.transform)) && Time.unscaledTime - lostAt < 1.5f) return false; // still closing
                 Plugin.Log.LogDebug("window closed, back to " + (from == null ? "nothing" : from.name) + " for " + w.Name);
                 path.RemoveAt(path.Count - 1);
                 if (Usable(from) && Reachable((RectTransform)from.transform)) { Light(from); return true; }
@@ -413,7 +409,7 @@ namespace CouchPilot
             // If this opens something, the frame goes into it. In the aircraft menu only these two do.
             bool opens = !hangar || lit == ((Button)donateB.GetValue(menu)).gameObject || menu.GetComponentsInChildren<WeaponSelector>(false).Any(w => ((Button)cargoB.GetValue(w)).gameObject == lit);
             before = opens && !InList ? new HashSet<GameObject>(Near()) : null;
-            clicked = lit; clickedName = Words(lit); clickedAtSpot = where; count = -1;
+            clicked = lit; clickedName = Words(lit); clickedAtSpot = where; clickedAmong = lit.transform.parent; count = -1;
             if (hangar && Buying && !Usable(Fly)) flyUntil = Time.unscaledTime + 3f;
             PointerEventData e = new PointerEventData(EventSystem.current) { button = PointerEventData.InputButton.Left, position = where, pressPosition = where, clickCount = 1, pointerEnter = lit, pointerPress = lit };
             ExecuteEvents.Execute(lit, e, ExecuteEvents.pointerDownHandler);
@@ -438,10 +434,19 @@ namespace CouchPilot
         private static GameObject clicked;       // what may be opening something
         private static string clickedName;
         private static Vector2 clickedAtSpot;
+        private static Transform clickedAmong;
         private static int count;                // of new things, to see when a page has settled
         private static float countAt;
+        private static bool Chosen()
+        {
+            if (clicked != null) return clicked.activeInHierarchy && !Usable(clicked);
+            if (clickedAmong == null) return false;
+            foreach (Transform t in clickedAmong) if (t.gameObject.activeInHierarchy && !Usable(t.gameObject) && Words(t.gameObject) == clickedName) return true; // made anew
+            return false;
+        }
+
         // The windows gone into, the last one on top.
-        private sealed class Window { internal GameObject Opener; internal string Name; internal Vector2 At; internal HashSet<GameObject> Inside; }
+        private sealed class Window { internal GameObject Opener; internal string Name; internal Vector2 At; internal Transform Among; internal HashSet<GameObject> Inside; }
         private static readonly List<Window> path = new List<Window>();
         // Pages that another page has replaced since are not on the way back.
         private static void Forget() { path.RemoveAll(w => !w.Inside.Any(Usable)); }
@@ -456,15 +461,17 @@ namespace CouchPilot
             if (now.Count > 1)
             {
                 Forget();
+                int same = path.FindIndex(w => w.Among != null && w.Among == clickedAmong); // another page of the same set takes the place of the last
+                if (same >= 0) path.RemoveRange(same, path.Count - same);
                 Plugin.Log.LogDebug("into a window of " + now.Count + " from " + clickedName + ", " + path.Count + " above it");
-                path.Add(new Window { Opener = clicked, Name = clickedName, At = clickedAtSpot, Inside = new HashSet<GameObject>(now) });
+                path.Add(new Window { Opener = clicked, Name = clickedName, At = clickedAtSpot, Among = clickedAmong, Inside = new HashSet<GameObject>(now) });
                 // Into the list, if there is one.
                 var rows = now.Where(Scrolls).GroupBy(g => g.GetComponentInParent<ScrollRect>()).OrderByDescending(g => g.Count()).FirstOrDefault();
                 Light(rows != null ? Choose(rows) : (hangar ? now.FirstOrDefault(g => g.GetComponent<TMP_Dropdown>() != null) : null) ?? Choose(now));
                 before = null;
             }
-            // Most of what was there is still there, so no page is coming.
-            else if (Time.unscaledTime > clickedAt + 1f || (Time.unscaledTime > clickedAt + 0.25f && before.Count(Usable) * 2 > before.Count)) before = null;
+            // Nothing more is coming if most of what was there still is, or if what was pressed now shows as chosen.
+            else if (Time.unscaledTime > clickedAt + 1f || (Time.unscaledTime > clickedAt + 0.25f && (before.Count(Usable) * 2 > before.Count || Chosen()))) before = null;
         }
         private static bool Scrolls(GameObject g) { ScrollRect s = g.GetComponentInParent<ScrollRect>(); return s != null && s.content != null && g.transform.IsChildOf(s.content); }
         internal static bool InRows { get { return Lit != null && !InList && Scrolls(lit); } }
@@ -515,7 +522,7 @@ namespace CouchPilot
                     if (from != null) { path.RemoveAt(path.Count - 1); Light(from); return; }
                 }
                 if (back == null) back = outs.FirstOrDefault();
-                if (back != null) { Light(back); Click(); before = null; }
+                if (back != null) { Light(back); Click(); before = null; clicked = null; clickedName = null; }
                 else if (GameplayUI.GameIsPaused && NuclearOption.UI.LeaderboardMenu.IsOpen()) SceneSingleton<NuclearOption.UI.LeaderboardMenu>.i.Close(); // as Escape does
                 return;
             }
