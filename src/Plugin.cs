@@ -10,9 +10,9 @@ namespace CouchPilot
     [BepInPlugin("ragessler.couchpilot", "Couch Pilot", Version)]
     public class Plugin : BaseUnityPlugin
     {
-        internal const string Version = "0.8.4";
+        internal const string Version = "0.8.5";
         internal static ManualLogSource Log;
-        internal static ConfigEntry<bool> FlightWheel, NozzlesOn, OrdersOn, MapOn, Hints, Closest, MenusOn, KeepZoom;
+        internal static ConfigEntry<bool> FlightWheel, NozzlesOn, OrdersOn, MapOn, Hints, Closest, MenusOn;
         internal static ConfigEntry<float> TextSize, MapSpeed, MapSlow, MapSnap, LookSlow;
 
         private void Awake()
@@ -22,7 +22,6 @@ namespace CouchPilot
             MapSpeed = Config.Bind("Map", "MoveSpeed", 1f, new ConfigDescription("How fast the right stick moves the map.", new AcceptableValueRange<float>(0.3f, 3f)));
             MapSlow = Config.Bind("Map", "SlowOverUnits", 0.6f, new ConfigDescription("How much the map slows down when a unit is near the crosshair. 0 is off.", new AcceptableValueRange<float>(0f, 1f)));
             MapSnap = Config.Bind("Map", "SnapToUnits", 0.7f, new ConfigDescription("How strongly the crosshair is drawn to a unit once the stick is let go. 0 is off.", new AcceptableValueRange<float>(0f, 1.5f)));
-            KeepZoom = Config.Bind("Map", "RememberZoom", true, "The map opens as far zoomed in as it was when it was closed. The game itself starts over each time.");
             FlightWheel = Config.Bind("Cockpit view", "FilterWheel", true, "Hold D-pad left in flight for the filter wheel, as on the map.");
             NozzlesOn = Config.Bind("Cockpit view", "NozzlesOnRightStick", true, "Aircraft with nozzles or wings that turn: hold the right stick in, and the throttle buttons turn them. The buttons themselves are set in the game, under Settings, Controls, Couch Pilot.");
             OrdersOn = Config.Bind("Map", "Orders", true, "With units of your own side selected, a button sends them to the crosshair, as a right click does, and halts them when held.");
@@ -61,6 +60,7 @@ namespace CouchPilot
                 Menus.Tick();
             }
             catch (Exception ex) { Fail(ex); MapPad.Leave(); Menus.Leave(); Pad.Block(false, false); }
+            NoCursor.Tick();
         }
         private void LateUpdate()
         {
@@ -73,6 +73,20 @@ namespace CouchPilot
             quiet = Time.unscaledTime + 10f;
             Plugin.Log.LogError(ex);
         }
-        private void OnDestroy() { MapPad.Leave(); Menus.Leave(); }
+        private void OnDestroy() { MapPad.Leave(); Menus.Leave(); NoCursor.Tick(); }
+    }
+
+    // No mouse cursor while the map or a menu is on the gamepad. One place for both: when each had its own, the one that
+    // closed brought back the cursor the other had just put away, and it stayed until the mouse was clicked.
+    // The game does not fire while a cursor shows, if the player has set it so.
+    internal static class NoCursor
+    {
+        private static readonly System.Reflection.FieldInfo forced = AccessTools.Field(typeof(CursorManager), "forceHidden");
+        private static bool ours;
+        internal static void Tick()
+        {
+            if (MapPad.Active || Menus.Active) { ours = true; if (CursorManager.Visible || !(bool)forced.GetValue(null)) CursorManager.ForceHidden(true); }
+            else if (ours) { ours = false; CursorManager.ForceHidden(GameplayUI.UIHidden); }
+        }
     }
 }

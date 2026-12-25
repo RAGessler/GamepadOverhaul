@@ -92,6 +92,7 @@ namespace CouchPilot
             return true;
         }
 
+        private static string Flight() { int f = Menus.Flight; return f == 1 ? "\n" + Pad.Label(Pad.Y) + " FLY NOW" : f == 2 ? "\n" + Pad.Label(Pad.Y) + " to get this aircraft" : ""; }
         private static RectTransform Holder(string name)
         {
             GameObject g = new GameObject(name, typeof(RectTransform));
@@ -172,8 +173,8 @@ namespace CouchPilot
                 : Menus.Carrying ? "D-PAD or L-STICK move\nLET GO of " + x + " to drop it\n" + back + " cancel"
                 : Menus.Movable ? x + " remove\nHOLD " + x + " to move it\n" + back + " back"
                 : Menus.Donating ? x + (Menus.OnSlider ? " adjust   " : " press   ") + back + " back\n" + Pad.Label(Pad.Y) + " to CONFIRM"
-                : Menus.InRows ? x + " press   " + back + " back\n" + jump + " jump\nR-STICK turn\n" + Pad.Label(Pad.Y) + " to FLY"
-                : x + (Menus.OnSlider ? " adjust   " : " press   ") + back + " back\n" + jump + " aircraft\nR-STICK turn" + (Menus.OnPlane ? "\n" + Pad.Label(Pad.Details) + " details" : "") + "\n" + Pad.Label(Pad.Y) + " to FLY", calm);
+                : Menus.InRows ? x + " press   " + back + " back\n" + jump + " jump\nR-STICK turn" + Flight()
+                : x + (Menus.OnSlider ? " adjust   " : " press   ") + back + " back\n" + jump + " aircraft\nR-STICK turn" + (Menus.OnPlane ? "\n" + Pad.Label(Pad.Details) + " details" : "") + Flight(), calm);
             Put(hints, !Plugin.Hints.Value || !(MapPad.Active || FilterWheel.Flying) ? null
                 : FilterWheel.Flying ? "R-STICK choose   LET GO to set   " + Pad.Label(Pad.Cancel) + " cancel"
                 : mode == MapPad.State.Panels ? "D-PAD move   " + x + " press   HOLD " + x + " only this one   " + back + " back"

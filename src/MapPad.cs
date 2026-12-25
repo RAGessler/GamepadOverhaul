@@ -21,7 +21,7 @@ namespace CouchPilot
         private static Dictionary<Unit, UnitMapIcon> Icons { get { return (Dictionary<Unit, UnitMapIcon>)lookup.GetValue(Map); } }
         private static readonly Press left = new Press();
         private static readonly Repeat right = new Repeat(), before = new Repeat();
-        private static bool wasOpen, moved, hid;
+        private static bool wasOpen, moved;
         private static readonly Hand hand = new Hand();
         private static Unit held;              // the map stays on this one until the stick moves
         private static readonly List<Unit> round = new List<Unit>();
@@ -32,14 +32,13 @@ namespace CouchPilot
         internal static bool Active { get { return Mode != State.Off; } }
         internal static Vector3 Centre { get { RectTransform r = Map.mapBackground.rectTransform; return r.TransformPoint(r.rect.center); } }
         // Where the game's map code takes the mouse to be.
-        internal static Vector3 Pointer() { return (Active || restoring) && Map != null ? Centre : Input.mousePosition; }
+        internal static Vector3 Pointer() { return Active && Map != null ? Centre : Input.mousePosition; }
 
         internal static void Leave()
         {
             Mode = State.Off;
             Under = null; Field = null; held = null; FilterWheel.Clear();
             Panels.Close();
-            if (hid) { hid = false; CursorManager.ForceHidden(false); }
         }
 
         internal static void Tick()
@@ -59,8 +58,6 @@ namespace CouchPilot
             if (hand.Mouse) { if (Active) Leave(); Pad.Block(false, false); left.Tick(Pad.Filter.Held, Time.unscaledTime, 0.3f); return; }
 
             if (Mode == State.Off) Mode = State.Map;
-            // The game does not fire while a cursor shows, if the player has set it so. There is none to click with now.
-            if (!hid) { hid = true; CursorManager.ForceHidden(true); }
 
             left.Tick(Pad.Filter.Held, Time.unscaledTime, 0.3f);
             if (Mode == State.Panels)
@@ -274,33 +271,6 @@ namespace CouchPilot
                     else if (__originalMethod.Name == "MapControls" && c.opcode == OpCodes.Call && Equals(c.operand, click)) c.operand = ourClick;
                     yield return c;
                 }
-            }
-        }
-
-        // The game goes back to its own zoom whenever the map closes.
-        private static float zoomed;
-        private static DynamicMap zoomedOn;
-        private static bool restoring;
-        [HarmonyPatch(typeof(DynamicMap), "Minimize")]
-        private static class ClosePatch
-        {
-            private static void Prefix(DynamicMap __instance)
-            {
-                if (!DynamicMap.mapMaximized || Units.Plane == null) return;
-                zoomed = __instance.GetZoomLevel(); zoomedOn = __instance;
-            }
-        }
-        [HarmonyPatch(typeof(DynamicMap), "Maximize")]
-        private static class OpenPatch
-        {
-            private static void Prefix(out bool __state) { __state = !DynamicMap.mapMaximized; }
-            private static void Postfix(DynamicMap __instance, bool __state)
-            {
-                // Not while choosing an airfield: that wants the whole map.
-                if (!__state || !DynamicMap.mapMaximized || !Plugin.KeepZoom.Value || zoomedOn != __instance || Units.Plane == null) return;
-                restoring = true;
-                try { __instance.SetZoomLevel(zoomed); }
-                finally { restoring = false; }
             }
         }
 

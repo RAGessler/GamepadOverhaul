@@ -49,7 +49,7 @@ namespace CouchPilot
             Second = Set("Orders", "Map: send units", "A", "Fire"),
             Panels = Set("Panels", "Map: side panels", "Right Stick Button", "Center"),
             Nozzle = Set("Nozzles", "Turn nozzles (hold)", "Right Stick Button", "Center"),
-            Y = Set("Fly", "Aircraft: go to FLY", "Y", "Countermeasures"),
+            Y = Set("Fly", "Aircraft: fly now", "Y", "Countermeasures"),
             LB = Set("PageBack", "Menus: jump back", "Left Shoulder", "Throttle", Pole.Negative),
             RB = Set("PageOn", "Menus: jump ahead", "Right Shoulder", "Throttle"),
             Details = Set("Details", "Aircraft: details", "Right Stick Button", "Center");

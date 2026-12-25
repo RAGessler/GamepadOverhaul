@@ -30,8 +30,8 @@ namespace CouchPilot
         private static readonly List<RaycastResult> hits = new List<RaycastResult>();
         private static Vector2 where;
         private static TMP_Dropdown list;              // the one that is open
-        private static bool wasOpen, hid, fresh;
-        private static float lostAt = -1f, openedAt, clickedAt = -9f, flyUntil;
+        private static bool wasOpen, fresh;
+        private static float lostAt = -1f, openedAt, clickedAt = -9f, boughtUntil;
         private static readonly Repeat l = new Repeat(), r = new Repeat(), u = new Repeat(), d = new Repeat(), lb = new Repeat(), rb = new Repeat();
         private static int held;                       // the direction the stick or the D-pad is pushed
 
@@ -50,8 +50,7 @@ namespace CouchPilot
             LetGo(false);
             slider = null;
             Point(null);
-            Active = false; Lit = null; lit = null; list = null; before = null; flyUntil = 0f;
-            if (hid) { hid = false; CursorManager.ForceHidden(false); }
+            Active = false; Lit = null; lit = null; list = null; before = null; boughtUntil = 0f;
             if (GameManager.eventSystem != null) GameManager.eventSystem.sendNavigationEvents = PlayerSettings.controllerMenuNavigation;
         }
 
@@ -61,7 +60,7 @@ namespace CouchPilot
             // Whenever the game wants a cursor, but for the map, which has its own controls, and the mission editor.
             bool open = Plugin.MenusOn.Value && Pad.Ready && EventSystem.current != null && (int)CursorManager.GetFlags() != 0 && !DynamicMap.mapMaximized
                 && GameManager.gameState != GameState.Editor && !NuclearOption.MissionEditorScripts.InputFieldChecker.InsideInputField;
-            if (open && (!wasOpen || plane != hangar)) { if (!wasOpen) hand.Start(!Pad.LastUsed); fresh = true; lostAt = -1f; openedAt = Time.unscaledTime; before = null; list = null; path.Clear(); last.Clear(); if (!wasOpen) wish = null; }
+            if (open && (!wasOpen || plane != hangar)) { if (!wasOpen) hand.Start(!Pad.LastUsed); fresh = true; lostAt = -1f; openedAt = Time.unscaledTime; before = null; list = null; path.Clear(); last.Clear(); Rows.Clear(); if (!wasOpen) wish = null; }
             hangar = plane;
             bool was = wasOpen;
             Showing = open;
@@ -77,7 +76,6 @@ namespace CouchPilot
             hand.Tick(way != 0 || Pad.Look.magnitude > 0.4f || Pad.Main.Down || Pad.Second.Down || Pad.B.Down || Pad.Y.Down || Pad.LB.Down || Pad.RB.Down);
             if (hand.Mouse) { if (Active) Leave(); held = way; return; }
             Active = true;
-            if (!hid) { hid = true; CursorManager.ForceHidden(true); }
             // The game's own stepping would move and press at the same time.
             EventSystem.current.sendNavigationEvents = false;
             GameObject chosen = EventSystem.current.currentSelectedGameObject;
@@ -88,8 +86,8 @@ namespace CouchPilot
             ToCargo();
             Follow();
             if (!Keep()) return;
-            // A bought aircraft can be flown a moment later, so that is where to go.
-            if (hangar && Time.unscaledTime < flyUntil && Usable(Fly)) { flyUntil = 0f; Light(Fly); }
+            // A bought aircraft is there a moment later. Then on to arming it, unless the player has gone elsewhere since.
+            if (hangar && Time.unscaledTime < boughtUntil && Owned) { boughtUntil = 0f; if (Buying) Light(Arms()); }
             where = Middle(Lit);
 
             float now = Time.unscaledTime;
@@ -103,7 +101,7 @@ namespace CouchPilot
             if (d.Fires(began && way == 3, way == 3, now)) Go(0, -1);
             if (lb.Fires(Pad.LB.Down, Pad.LB.Held && (InList || InRows), now)) Jump(-1);
             if (rb.Fires(Pad.RB.Down, Pad.RB.Held && (InList || InRows), now)) Jump(1);
-            if (hangar && Pad.Y.Down && !InList) ToFly();
+            if (hangar && Pad.Y.Down && !InList) { if (Donating) ToConfirm(); else FlyNow(); }
             else if (!hangar && Pad.Y.Down && !InList) { GameObject start = Near().FirstOrDefault(g => Words(g).Contains("start mission") && Usable(g)); if (start != null && Reachable((RectTransform)start.transform)) Light(start); }
             if (OnPlane && Pad.Details.Down) { details = !details; Point(lit); }
             if (Pad.Main.Down) Click();
@@ -242,10 +240,13 @@ namespace CouchPilot
             if (g == null) return;
             lit = g;
             Lit = (RectTransform)g.transform;
+            onPlane = OnPlane; onSlot = hangar && !InList && !CargoOpen && g.GetComponentInParent<WeaponSelector>() != null;
+            spot = Middle(Lit);
             if (g.transform.parent != null) last[g.transform.parent] = g;
             ScrollTo(Lit);
             where = Middle(Lit);
             lostAt = -1f;
+            if (hangar && !InList && !Donating) Rows.Visit(g, where);
             Point(g);
         }
 
@@ -321,7 +322,7 @@ namespace CouchPilot
                 if (hangar)
                 {
                     GameObject plane = Plane();
-                    first = Usable(Fly) ? Fly : plane == null ? null : all.FirstOrDefault(g => g.transform.IsChildOf(plane.transform) || plane.transform.IsChildOf(g.transform));
+                    first = plane == null ? null : all.FirstOrDefault(g => g.transform.IsChildOf(plane.transform) || plane.transform.IsChildOf(g.transform));
                     if ((first == null || !all.Contains(first)) && Time.unscaledTime - openedAt < 2f) return false; // still being built
                 }
                 if (!hangar && wish != null && all.Contains(wish)) first = wish; // where the game itself starts
@@ -334,7 +335,17 @@ namespace CouchPilot
             }
             if (lostAt < 0f) lostAt = Time.unscaledTime;
             if (before != null && Time.unscaledTime < clickedAt + 1f) return false; // something is opening
-            if (hangar && !Donating && Buying && Usable(Fly)) { Light(Fly); return true; } // not to "sell" next to it
+            if (hangar && !Donating && Buying && Owned) { GameObject arms = Arms(); if (arms != null) { Light(arms); return true; } } // not to "sell" next to it
+            // Another aircraft has other places for weapons, made anew. The frame waits for them instead of going elsewhere.
+            if (hangar && !Donating && !InList && !CargoOpen && (onPlane || onSlot) && Time.unscaledTime - lostAt < 1f)
+            {
+                GameObject same = Near().Where(g => onPlane ? IsPlane(g) : IsSlot(g)).OrderBy(g => (Middle((RectTransform)g.transform) - spot).sqrMagnitude).FirstOrDefault(g => Reachable((RectTransform)g.transform));
+                if (same == null || Time.unscaledTime - lostAt < 0.1f) return false;
+                Vector2 place = spot;
+                Light(same);
+                spot = place; // so that going through several aircraft does not wander off
+                return true;
+            }
             if (Time.unscaledTime - lostAt < (hangar && Buying ? 1.5f : 0.1f)) return false;
             if (!InList && !hangar && clickedName != null && Time.unscaledTime < clickedAt + 2f && (clicked == null || (clicked == lit && lit.activeInHierarchy)))
             {
@@ -412,6 +423,7 @@ namespace CouchPilot
                 if (y != 0 && n >= 0 && n < items.Count) Light(items[n]);
                 return;
             }
+            if (hangar && !Donating && !CargoOpen && Rows.Go(x, y)) return;
             Vector2 mine = Size(Lit);
             bool rows = !hangar && y != 0 && Scrolls(lit);
             // With a mission picked, what is to the right of it is starting it, and the way back leads to it.
@@ -448,6 +460,81 @@ namespace CouchPilot
                 Light(to);
                 return;
             }
+        }
+
+        // ---- the aircraft menu ----
+
+        private static bool onPlane, onSlot;           // what the frame was on, also when that is gone
+        private static Vector2 spot;                   // and where the player had put it
+        private static bool IsPlane(GameObject g) { return g.GetComponentInParent<AircraftSelectionButton>() != null; }
+        // The list of weapons for one place. The hold of a cargo aircraft hangs below it, but is a window of its own.
+        private static bool IsSlot(GameObject g) { return g.GetComponent<TMP_Dropdown>() != null && g.GetComponentInParent<WeaponSelector>() != null; }
+
+        // It is laid out in rows: airfields, getting the aircraft, the aircraft themselves, weapons and fuel, BACK and FLY.
+        // Left and right stay in a row and stop at its end. Up and down go to the next one, to the place left there
+        // before, and the opposite push always leads back.
+        private static class Rows
+        {
+            private static GameObject from, to;        // the last step up or down
+            private static int way;
+            private static readonly List<Vector2> spots = new List<Vector2>(); // the place left in each row
+            private static Vector2? plane;                                     // and among the aircraft, which count as one
+            private static float Same { get { return Screen.height * 0.02f; } }
+            private static Vector2 At(GameObject g) { return Middle((RectTransform)g.transform); }
+
+            internal static void Clear() { from = to = null; spots.Clear(); plane = null; }
+            internal static void Visit(GameObject g, Vector2 at)
+            {
+                if (IsPlane(g)) { plane = at; return; }
+                spots.RemoveAll(s => Mathf.Abs(s.y - at.y) < Same);
+                spots.Add(at);
+            }
+            private static List<List<GameObject>> All()
+            {
+                var rows = new List<List<GameObject>>();
+                float y = 0f;
+                foreach (GameObject g in Find().OrderByDescending(g => At(g).y))
+                {
+                    if (rows.Count == 0 || y - At(g).y > Same) { rows.Add(new List<GameObject>()); y = At(g).y; }
+                    rows[rows.Count - 1].Add(g);
+                }
+                return rows;
+            }
+            internal static bool Go(int x, int y)
+            {
+                List<List<GameObject>> rows = All();
+                int at = rows.FindIndex(r => r.Contains(lit));
+                if (at < 0) return false;
+                if (x != 0)
+                {
+                    List<GameObject> row = rows[at].OrderBy(g => At(g).x).ToList();
+                    int n = row.IndexOf(lit) + x;
+                    if (n >= 0 && n < row.Count) Light(row[n]);
+                    return true;
+                }
+                if (at - y < 0 || at - y >= rows.Count) return true;
+                List<GameObject> next = rows[at - y];
+                GameObject go = lit == to && y == -way && from != null && rows.Any(r => r.Contains(from)) ? from : null;
+                if (go == null && next.Any(IsPlane)) go = IsPlane(lit) ? Closest(next, where.x) : Left(rows.SelectMany(r => r).Where(IsPlane), plane) ?? Plane() ?? Closest(next, where.x);
+                if (go == null && next.Contains(Fly)) go = Fly;
+                if (go == null && next.Contains(Getting())) go = Getting();
+                if (go == null && WayOut(lit, rows[at]) == 1) go = Closest(next, where.x); // up from BACK
+                if (go == null)
+                {
+                    int i = spots.FindIndex(s => Mathf.Abs(s.y - At(next[0]).y) < Same);
+                    go = i < 0 ? null : Left(next, spots[i]);
+                    if (go != null && Final(go)) go = null;
+                }
+                if (go == null) go = Closest(next.Any(g => !Final(g)) ? next.Where(g => !Final(g)) : next, where.x);
+                // With FLY out of use, only BACK is left down there. No hop across the whole screen to that.
+                if (y < 0 && !next.Contains(Fly) && next.Count == 1 && WayOut(go, next) == 1 && Mathf.Abs(At(go).x - where.x) > (Size((RectTransform)go.transform).x + Size(Lit).x) / 2f) return true;
+                GameObject was = lit;
+                Light(go);
+                from = was; to = go; way = y;
+                return true;
+            }
+            private static GameObject Closest(IEnumerable<GameObject> among, float x) { return among.OrderBy(g => Mathf.Abs(At(g).x - x)).FirstOrDefault(); }
+            private static GameObject Left(IEnumerable<GameObject> among, Vector2? place) { return place == null ? null : among.OrderBy(g => (At(g) - place.Value).sqrMagnitude).FirstOrDefault(); }
         }
 
         // ---- sliders: only once pressed, so that going past one changes nothing ----
@@ -559,7 +646,7 @@ namespace CouchPilot
             bool opens = !hangar || lit == ((Button)donateB.GetValue(menu)).gameObject || menu.GetComponentsInChildren<WeaponSelector>(false).Any(w => ((Button)cargoB.GetValue(w)).gameObject == lit);
             before = opens && !InList ? new HashSet<GameObject>(Near()) : null;
             clicked = lit; clickedName = Words(lit); clickedAtSpot = where; clickedAmong = lit.transform.parent; count = -1;
-            if (hangar && Buying && !Usable(Fly)) flyUntil = Time.unscaledTime + 3f;
+            if (hangar && Buying) boughtUntil = Time.unscaledTime + 3f;
             PointerEventData e = new PointerEventData(EventSystem.current) { button = PointerEventData.InputButton.Left, position = where, pressPosition = where, clickCount = 1, pointerEnter = lit, pointerPress = lit };
             ExecuteEvents.Execute(lit, e, ExecuteEvents.pointerDownHandler);
             if (lit != null) ExecuteEvents.Execute(lit, e, ExecuteEvents.pointerUpHandler);
@@ -687,18 +774,38 @@ namespace CouchPilot
             }
             if (!hangar || CargoOpen || Donating) return; // changing the aircraft now would throw the cargo away
             if (way > 0) Planes.NextAircraft(); else Planes.PreviousAircraft();
+            if (OnPlane && Usable(Plane())) Light(Plane()); // the frame goes along
         }
 
-        private static void ToFly()
+        private static readonly FieldInfo playerF = F(typeof(AircraftSelectionMenu), "localPlayer");
+        private static bool Owned
         {
-            if (Donating)
+            get
             {
-                ContributeToFaction give = ((GameObject)donateF.GetValue(menu)).GetComponentInChildren<ContributeToFaction>(true);
-                Light(give == null ? null : confirms.Select(f => (Button)f.GetValue(give)).Where(b => b != null).Select(b => b.gameObject).FirstOrDefault(Usable));
-                return;
+                NuclearOption.Networking.Player me = playerF.GetValue(menu) as NuclearOption.Networking.Player;
+                AircraftDefinition type = typeF.GetValue(Planes) as AircraftDefinition;
+                return me != null && type != null && me.OwnsAirframe(type, true);
             }
-            GameObject fly = Fly, buy = ((Button)buyF.GetValue(Planes)).gameObject, ask = ((Button)askF.GetValue(Planes)).gameObject;
-            Light(new[] { fly, ask, buy }.FirstOrDefault(Usable));
+        }
+        // The first place for weapons, or FLY if there is none.
+        private static GameObject Arms() { return Near().Where(IsSlot).OrderBy(g => Middle((RectTransform)g.transform).x).FirstOrDefault(g => Reachable((RectTransform)g.transform)) ?? (Usable(Fly) ? Fly : null); }
+        // What Y does now: 1 fly, 2 go to getting the aircraft first, 0 nothing, because the game does not let it go like this.
+        internal static int Flight { get { return menu == null || !menu.isActiveAndEnabled || (Button)flyF.GetValue(menu) == null ? 0 : Usable(Fly) ? 1 : !Owned && Getting() != null ? 2 : 0; } }
+        private static GameObject Getting() { return new[] { ((Button)askF.GetValue(Planes)).gameObject, ((Button)buyF.GetValue(Planes)).gameObject }.FirstOrDefault(Usable); }
+        // Takes off with what is chosen, as a click on FLY does. It never pays for an aircraft: that takes a press of its own.
+        private static void FlyNow()
+        {
+            int now = Flight;
+            GameObject to = now == 1 ? Fly : now == 2 ? Getting() : null;
+            if (to == null || !Reachable((RectTransform)to.transform)) return;
+            Light(to);
+            if (now == 1) Click();
+        }
+
+        private static void ToConfirm()
+        {
+            ContributeToFaction give = ((GameObject)donateF.GetValue(menu)).GetComponentInChildren<ContributeToFaction>(true);
+            Light(give == null ? null : confirms.Select(f => (Button)f.GetValue(give)).Where(b => b != null).Select(b => b.gameObject).FirstOrDefault(Usable));
         }
 
         // How sure it is that this button leads out: 1 says so, 2 is only named so, 3 is the last way there is. 0 does not.

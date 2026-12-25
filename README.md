@@ -1,6 +1,6 @@
 # Couch Pilot
 
-Pick targets in Nuclear Option with a gamepad, without reaching for the mouse. Version 0.8.4, not released.
+Pick targets in Nuclear Option with a gamepad, without reaching for the mouse. Version 0.8.5, not released.
 
 | Button | Flying | Big map | Panels beside the map |
 |---|---|---|---|
@@ -31,7 +31,6 @@ Stick and countermeasures keep working with the map open. The trigger does not: 
 - To take a group on the map, press X again and again: the mark goes on to the nearest unit that is not a target yet, and the map stays where it is.
 - **Orders:** with units of your own side selected (X), A sends them to the crosshair, as a right click does. A held makes ground vehicles halt or go on.
 - **Nozzles and wings:** hold the right stick in, and LB / RB turn them instead of the throttle. The game has its own limits: the FS-20 locks its nozzles forward at speed, and the VL-49 tilts its wings by itself while flight assist is on.
-- The map opens as far zoomed in as it was when it was closed (`RememberZoom`). The game starts over each time.
 - Once the stick is let go, the crosshair is drawn to a unit close by. `SnapToUnits` sets how strongly, 0 is off.
 - Moving the mouse gives the map back to the mouse.
 
@@ -59,7 +58,9 @@ A frame moves over everything a mouse could click. What is framed counts as poin
 | B | one step back: list, cargo or donate window, then the map |
 | LB / RB | previous / next aircraft; in a long list or the cargo list, jump by eight |
 | Right stick | turn the aircraft; click on an aircraft button: show or hide its figures (rank, owned, supply) |
-| Y | to Fly, or to getting the aircraft first; in the donate window to Confirm |
+| Y | fly now, from anywhere in the menu; without the aircraft it goes to getting it first and never pays by itself; in the donate window to Confirm |
+
+The frame moves in rows: airfields, getting the aircraft, the aircraft, weapons and fuel, BACK and FLY. Left and right stay in a row, up and down go to the next one and back to the place you left there. LB / RB take the frame along on the aircraft, and on a weapon it stays among the weapons. After getting an aircraft it goes to the first weapon.
 
 With custom cargo chosen, the frame goes on to Manage Cargo. The weapon list is the small arrow to the right of it then.
 
