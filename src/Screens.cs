@@ -164,6 +164,7 @@ namespace CouchPilot
                 : mode == MapPad.State.Panels ? "D-PAD move   A press   HOLD A only this one   B back"
                 : mode == MapPad.State.Wheel ? "R-STICK choose   LET GO to set"
                 : MapPad.Choosing ? (MapPad.Chosen(MapPad.Field) ? "A choose aircraft" : "A select airfield") + "   D-PAD next / zoom   R-STICK CLICK panels"
+                : MapPad.Commands ? "A select   X send here   HOLD X halt / go on   B drop   D-PAD next / zoom"
                 : "A target   B drop   D-PAD next / zoom   HOLD LEFT filters   R-STICK CLICK panels", calm);
 
             // The game frames its own targets, with their figures. No second frame on top of that.

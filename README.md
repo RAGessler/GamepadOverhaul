@@ -1,6 +1,6 @@
 # Couch Pilot
 
-Pick targets in Nuclear Option with a gamepad, without reaching for the mouse. Version 0.5.1, not released.
+Pick targets in Nuclear Option with a gamepad, without reaching for the mouse. Version 0.6.0, not released.
 
 | Button | Flying | Big map | Panels beside the map |
 |---|---|---|---|
@@ -11,7 +11,7 @@ Pick targets in Nuclear Option with a gamepad, without reaching for the mouse. V
 | Right stick | look | move the map under the crosshair | |
 | A or X (Select) | A fires, X as in the game | target the marked unit | press, hold on a filter: only this one |
 | B (Cancel) | drop target | drop target | back to the map |
-| Right stick click | as in the game | step into the panels | back to the map |
+| Right stick click | as in the game; held in: LB / RB turn nozzles or wings |  step into the panels | back to the map |
 | Left stick click (Map) | open the map | close it | close it |
 
 Stick and countermeasures keep working with the map open. The trigger does not: A chooses there, and a button pressed in a menu does nothing in flight until it has been let go.
@@ -22,6 +22,8 @@ Stick and countermeasures keep working with the map open. The trigger does not: 
 - In the cockpit view the look slows down near a unit, and the target button takes the one nearest to the middle of the view. Only on a gamepad.
 - Menus and pop-ups always have a button selected, never one that quits, restarts or sells if there is another.
 - To take a group on the map, press A again and again: the mark goes on to the nearest unit that is not a target yet, and the map stays where it is.
+- **Orders:** with units of your own side selected (A), X sends them to the crosshair, as a right click does. X held makes ground vehicles halt or go on.
+- **Nozzles and wings:** hold the right stick in, and LB / RB turn them instead of the throttle. The game has its own limits: the FS-20 locks its nozzles forward at speed, and the VL-49 tilts its wings by itself while flight assist is on.
 - Moving the mouse gives the map back to the mouse.
 
 ## Choosing and arming an aircraft

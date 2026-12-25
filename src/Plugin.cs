@@ -10,9 +10,9 @@ namespace CouchPilot
     [BepInPlugin("ragessler.couchpilot", "Couch Pilot", Version)]
     public class Plugin : BaseUnityPlugin
     {
-        internal const string Version = "0.5.1";
+        internal const string Version = "0.6.0";
         internal static ManualLogSource Log;
-        internal static ConfigEntry<bool> FlightWheel, MapOn, Hints, Closest, MenusOn;
+        internal static ConfigEntry<bool> FlightWheel, NozzlesOn, OrdersOn, MapOn, Hints, Closest, MenusOn;
         internal static ConfigEntry<float> TextSize, MapSpeed, MapSlow, LookSlow;
         internal static ConfigEntry<string> FilterButton, PanelButton, PressButton, BackButton;
 
@@ -23,6 +23,8 @@ namespace CouchPilot
             MapSpeed = Config.Bind("Map", "MoveSpeed", 1f, new ConfigDescription("How fast the right stick moves the map.", new AcceptableValueRange<float>(0.3f, 3f)));
             MapSlow = Config.Bind("Map", "SlowOverUnits", 0.6f, new ConfigDescription("How much the map slows down when a unit is near the crosshair. 0 is off.", new AcceptableValueRange<float>(0f, 1f)));
             FlightWheel = Config.Bind("Cockpit view", "FilterWheel", true, "Hold D-pad up in flight for the filter wheel. A tap still changes the countermeasure.");
+            NozzlesOn = Config.Bind("Cockpit view", "NozzlesOnRightStick", true, "Aircraft with nozzles or wings that turn: hold the right stick in, and the throttle buttons turn them.");
+            OrdersOn = Config.Bind("Map", "Orders", true, "With units of your own side selected, X sends them to the crosshair, as a right click does, and X held halts them.");
             LookSlow = Config.Bind("Cockpit view", "SlowOverUnits", 0.6f, new ConfigDescription("How much the right stick slows down when a unit is near the middle of the view. 0 is off.", new AcceptableValueRange<float>(0f, 1f)));
             Closest = Config.Bind("Cockpit view", "TakeTheClosest", true, "On a gamepad the target button takes the unit nearest to the middle of the view. Off: the game's own choice, which also weighs distance and value.");
             MenusOn = Config.Bind("Menus", "GamepadMenus", true, "A frame that moves over everything a mouse could click, in all menus but the mission editor.");
@@ -55,6 +57,7 @@ namespace CouchPilot
             {
                 Pad.Read();
                 FilterWheel.Tick();
+                Nozzles.Tick();
                 MapPad.Tick();
                 CockpitAim.Tick();
                 Menus.Tick();

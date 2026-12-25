@@ -126,7 +126,7 @@ namespace CouchPilot
             Blocked.Clear();
             if (Stick == null) { lingering.Clear(); return; }
             foreach (Key k in All)
-                Hold(k, panels || Menus.Showing || (map && k != Select && k != Cancel) || (FilterWheel.Waiting && k == Above) || (FilterWheel.Flying && k == Cancel));
+                Hold(k, panels || Menus.Showing || (map && k != Select && k != Cancel) || (FilterWheel.Waiting && k == Above) || (Nozzles.Waiting && k == Panels) || (FilterWheel.Flying && k == Cancel));
             // A is the trigger in flight. On the map and in menus it chooses, so it must never be both.
             foreach (Key k in Extra) Hold(k, Menus.Showing || ((map || panels) && k == A));
             if (map || panels) Blocked.Add("Fire"); // wherever it is: the game's own safety goes by a cursor, and there is none now
@@ -155,7 +155,7 @@ namespace CouchPilot
             {
                 ParameterInfo[] p = m.GetParameters();
                 if (p.Length == 0 || p[0].ParameterType != typeof(string)) continue;
-                if (bools.Contains(m.Name) && m.ReturnType == typeof(bool)) { h.Patch(m, new HarmonyMethod(typeof(Pad), m.Name == "GetButtonDown" ? "NoPressDown" : "NoPress")); n++; }
+                if (bools.Contains(m.Name) && m.ReturnType == typeof(bool)) { h.Patch(m, new HarmonyMethod(typeof(Pad), m.Name == "GetButtonDown" ? "NoPressDown" : m.Name == "GetButton" ? "NoPressHeld" : "NoPress")); n++; }
                 else if (floats.Contains(m.Name) && m.ReturnType == typeof(float)) { h.Patch(m, new HarmonyMethod(typeof(Pad), "NoMove"), new HarmonyMethod(typeof(Pad), "Slower")); n++; }
             }
             if (n < 8) Plugin.Log.LogWarning("Only " + n + " of the controller questions found");
@@ -177,6 +177,11 @@ namespace CouchPilot
                 late.Remove(__0);
                 if (Time.unscaledTime <= lateUntil) { __result = true; return false; }
             }
+            return NoPress(__0, ref __result);
+        }
+        private static bool NoPressHeld(string __0, ref bool __result)
+        {
+            if (Nozzles.Held && __0 == "Axis Modifier") { __result = true; return false; }
             return NoPress(__0, ref __result);
         }
         private static bool NoPress(string __0, ref bool __result)

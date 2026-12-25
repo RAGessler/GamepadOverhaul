@@ -75,8 +75,34 @@ namespace CouchPilot
                 if (Mode == State.Wheel) Wheel();
                 else if (Mode == State.Map) { Move(); if (Pad.A.Down) Take(); }
             }
+            Orders();
             Pad.Block(true, Mode == State.Panels);
         }
+
+        // ---- sending units somewhere, which is a right click on the mouse, and halting them, which is a key ----
+
+        private static readonly Press send = new Press();
+        private static bool go;
+        // The same question the game asks before it listens to a right click.
+        internal static bool Commands
+        {
+            get
+            {
+                if (!Plugin.OrdersOn.Value || Map == null || Map.selectedIcons.Count == 0) return false;
+                UnitMapIcon i = Map.selectedIcons[0] as UnitMapIcon;
+                return i != null && i.unit is ICommandable && DynamicMap.GetFactionMode(i.unit.NetworkHQ, false) == FactionMode.Friendly;
+            }
+        }
+        private static void Orders()
+        {
+            go = false;
+            send.Tick(Pad.Select.Held, Time.unscaledTime, 0.4f);
+            if (Mode != State.Map || !Commands) { send.Drop(); return; }
+            // No route of several points, which Shift seems to give on the mouse: it only draws one. The units go straight to the last.
+            go = send.Tapped;
+            if (send.HoldBegan) Map.ToggleHoldSelectedUnits();
+        }
+        internal static bool MouseDown(int button) { return Active ? button == 1 && go : Input.GetMouseButtonDown(button); }
 
         private static void Wheel()
         {
@@ -107,7 +133,8 @@ namespace CouchPilot
             Field = Choosing ? NearestField() : null;
             Under = Field != null ? null : Nearest();
             MapIcon on = Field != null ? (MapIcon)Field : Under;
-            if (x == 0f && y == 0f && on != null && (held != null || goTo != null || moved))
+            // No pull while choosing where to send units: that is a place, not a unit.
+            if (x == 0f && y == 0f && on != null && (held != null || goTo != null || (moved && !Commands)))
             {
                 Vector2 off = on.transform.position - Centre;
                 if (off.magnitude > 0.5f) Shift(off * Mathf.Min(1f, (held != null || goTo != null ? 12f : 7f) * dt));
@@ -232,12 +259,14 @@ namespace CouchPilot
                 foreach (string s in new[] { "GetCursorCoordinates", "IsCursorInMapRectangle", "MapControls", "SelectFromMap", "SetZoomLevel" }) yield return AccessTools.Method(typeof(DynamicMap), s);
                 yield return AccessTools.Method(typeof(GridLabels), "UpdateMinorGridLabels");
             }
-            private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> code)
+            private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> code, MethodBase __originalMethod)
             {
+                MethodInfo click = AccessTools.Method(typeof(Input), "GetMouseButtonDown"), ourClick = AccessTools.Method(typeof(MapPad), "MouseDown");
                 MethodInfo real = AccessTools.PropertyGetter(typeof(Input), "mousePosition"), ours = AccessTools.Method(typeof(MapPad), "Pointer");
                 foreach (CodeInstruction c in code)
                 {
                     if (c.opcode == OpCodes.Call && Equals(c.operand, real)) c.operand = ours;
+                    else if (__originalMethod.Name == "MapControls" && c.opcode == OpCodes.Call && Equals(c.operand, click)) c.operand = ourClick;
                     yield return c;
                 }
             }
@@ -250,7 +279,7 @@ namespace CouchPilot
             private static bool Prefix()
             {
                 if (!Active) return true;
-                Take();
+                if (!Commands) Take(); // X sends them then, and A chooses
                 return false;
             }
         }
