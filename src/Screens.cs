@@ -59,9 +59,10 @@ namespace CouchPilot
             Image frame = Picture(box, Color.white);
             frame.sprite = Frame(); frame.type = Image.Type.Sliced; frame.rectTransform.sizeDelta = new Vector2(34f, 34f);
             under = Text(box, 28f, new Vector2(0.5f, 0.5f));
-            under.alignment = TextAlignmentOptions.Left;
-            under.rectTransform.pivot = new Vector2(0f, 0.5f);
-            under.rectTransform.anchoredPosition = new Vector2(26f, 0f);
+            // On the left: the game writes a target's own figures on the right.
+            under.alignment = TextAlignmentOptions.Right;
+            under.rectTransform.pivot = new Vector2(1f, 0.5f);
+            under.rectTransform.anchoredPosition = new Vector2(-26f, 0f);
             light = Holder("Highlight");
             Image edge = Picture(light, Color.white);
             edge.sprite = Frame(); edge.type = Image.Type.Sliced;
@@ -167,7 +168,7 @@ namespace CouchPilot
 
             // The game frames its own targets, with their figures. No second frame on top of that.
             bool target = MapPad.Under != null && SceneSingleton<CombatHUD>.i.IsTargetSelected(MapPad.Under.unit);
-            cross.gameObject.SetActive(mode == MapPad.State.Map && !target);
+            cross.gameObject.SetActive(mode == MapPad.State.Map);
             if (mode == MapPad.State.Map) cross.position = MapPad.Centre;
             bool field = mode == MapPad.State.Map && MapPad.Field != null, marked = mode == MapPad.State.Map && MapPad.Under != null && !target;
             box.gameObject.SetActive(marked || field);

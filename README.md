@@ -1,6 +1,6 @@
 # Couch Pilot
 
-Pick targets in Nuclear Option with a gamepad, without reaching for the mouse. Version 0.5.0, not released.
+Pick targets in Nuclear Option with a gamepad, without reaching for the mouse. Version 0.5.1, not released.
 
 | Button | Flying | Big map | Panels beside the map |
 |---|---|---|---|
@@ -21,6 +21,7 @@ Stick and countermeasures keep working with the map open. The trigger does not: 
 - Without an aircraft, the map picks airfields: D-pad left/right steps through them, X selects one, X again opens the aircraft menu.
 - In the cockpit view the look slows down near a unit, and the target button takes the one nearest to the middle of the view. Only on a gamepad.
 - Menus and pop-ups always have a button selected, never one that quits, restarts or sells if there is another.
+- To take a group on the map, press A again and again: the mark goes on to the nearest unit that is not a target yet, and the map stays where it is.
 - Moving the mouse gives the map back to the mouse.
 
 ## Choosing and arming an aircraft

@@ -153,7 +153,12 @@ namespace CouchPilot
         private static void Take()
         {
             if (Mode == State.Map && Field != null) TakeField();
-            else if (Mode == State.Map && Under != null) Under.ClickIcon(MapIcon.ClickSource.Controller);
+            else if (Mode == State.Map && Under != null)
+            {
+                Under.ClickIcon(MapIcon.ClickSource.Controller);
+                // The map stays where it is, for the next one beside it.
+                held = null; moved = false;
+            }
         }
 
         // Moves the view by so many pixels on the screen.
@@ -179,15 +184,17 @@ namespace CouchPilot
             }
             best = null;
             Vector3 centre = Centre;
-            float least = Screen.height * 0.06f;
+            float least = float.MaxValue, circle = Screen.height * 0.06f;
+            CombatHUD hud = SceneSingleton<CombatHUD>.i;
             foreach (UnitMapIcon i in Icons.Values)
             {
                 if (i == null) continue;
                 Vector2 d = i.transform.position - centre;
                 float far = d.magnitude;
-                if (far >= Screen.height * 0.06f) continue;
+                if (far >= circle) continue;
                 if (i == Under) far *= 0.75f;                 // no flicker between two
-                if (!Units.Hostile(i.unit)) far *= 1.5f;   // the enemy first
+                if (!Units.Hostile(i.unit)) far *= 1.5f;      // the enemy first
+                if (hud.IsTargetSelected(i.unit)) far += circle * 4f; // what is not a target yet comes first, so a group can be taken one by one
                 if (far < least && Pickable(i)) { least = far; best = i; }
             }
             return best;

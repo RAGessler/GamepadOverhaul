@@ -10,7 +10,7 @@ namespace CouchPilot
     [BepInPlugin("ragessler.couchpilot", "Couch Pilot", Version)]
     public class Plugin : BaseUnityPlugin
     {
-        internal const string Version = "0.5.0";
+        internal const string Version = "0.5.1";
         internal static ManualLogSource Log;
         internal static ConfigEntry<bool> FlightWheel, MapOn, Hints, Closest, MenusOn;
         internal static ConfigEntry<float> TextSize, MapSpeed, MapSlow, LookSlow;
