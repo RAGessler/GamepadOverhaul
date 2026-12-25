@@ -1,10 +1,10 @@
 # Couch Pilot
 
-Pick targets in Nuclear Option with a gamepad, without reaching for the mouse. Version 0.8.3, not released.
+Pick targets in Nuclear Option with a gamepad, without reaching for the mouse. Version 0.8.4, not released.
 
 | Button | Flying | Big map | Panels beside the map |
 |---|---|---|---|
-| D-pad left | hold: filter wheel | hold: filter wheel, tap: previous enemy | move |
+| D-pad left | hold: filter wheel, tap: filter off / back on | hold: filter wheel, tap: previous enemy | move |
 | D-pad right | the game's weapon button | next enemy | move |
 | D-pad up | tap: countermeasure type, hold: the game's wheel menu | zoom in | move |
 | D-pad down | gear | zoom out | move |
@@ -18,6 +18,8 @@ Pick targets in Nuclear Option with a gamepad, without reaching for the mouse. V
 Stick and countermeasures keep working with the map open. The trigger does not: nothing fires there, and a button pressed in a menu does nothing in flight until it has been let go.
 
 - The filter wheel, in flight and on the map: hold D-pad left, point with the right stick, let go of the D-pad to set. Letting go without pointing cancels, and in flight B does too.
+- Clockwise from the top: All, Air defence, Vehicles, Aircraft, Buildings, Ships. All but the first are enemies only. It is meant for a quick change in flight; anything finer is set with the game's own filter buttons beside the map.
+- A tap on D-pad left in flight goes from the filter to All and back to the last filter, also to one set beside the map. Going to All drops no target, going back drops what the filter hides. If the game has something of its own on that button, the tap is the game's.
 - Filters press the game's own filter buttons. They decide what can be targeted, on the map and in the cockpit view, and the game drops targets a filter hides. Which symbols the HUD draws is up to the game's HUD mode, not to these filters.
 - The wheel only presses those buttons, so a filter does the same as with a mouse. "Air defence" is the game's AAA, IR SAM, R SAM and RDR. A SAM or gun in a fixed position is a building to the game and needs its BLD button: right stick click on the map steps into the panels, where every single filter can be switched.
 - Without an aircraft, the map picks airfields: D-pad left/right steps through them, X selects one, X again opens the aircraft menu.

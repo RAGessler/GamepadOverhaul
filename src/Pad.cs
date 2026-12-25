@@ -202,12 +202,14 @@ namespace CouchPilot
         // acts on the press or on letting go.
         private static readonly HashSet<string> late = new HashSet<string>(), lateUp = new HashSet<string>();
         private static float lateUntil;
-        internal static void PassOn(Key k)
+        // Says whether the game has anything there.
+        internal static bool PassOn(Key k)
         {
             late.Clear(); lateUp.Clear();
             List<string> list;
             foreach (int e in k.At) if (uses.TryGetValue(e, out list)) foreach (string s in list) if (s != Controls.Wheel) { late.Add(s); lateUp.Add(s); }
             lateUntil = Time.unscaledTime + 0.1f;
+            return late.Any(s => !Controls.Ours(s));
         }
         private static bool NoPressDown(string __0, ref bool __result) { return Late(late, __0, ref __result) && NoPress(__0, ref __result); }
         private static bool NoPressUp(string __0, ref bool __result) { return Late(lateUp, __0, ref __result) && NoPress(__0, ref __result); }

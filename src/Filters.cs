@@ -8,37 +8,25 @@ namespace CouchPilot
     // The game's own target filters, set in one go. They hold on the map and on the HUD.
     internal static class Filters
     {
-        internal const string Everything = "ALL", HudMode = "HUD MODE", Lased = "LASED ONLY";
-        internal static readonly string[] Names = { Everything, "AIR DEFENCE", "ARMOUR", "AIRCRAFT", "SHIPS", "BUILDINGS", Lased, HudMode };
+        internal const string Everything = "ALL";
+        // Clockwise from the top. The two that are needed in a hurry are straight up and straight down.
+        internal static readonly string[] Names = { Everything, "AIR DEFENCE", "VEHICLES", "AIRCRAFT", "BUILDINGS", "SHIPS" };
 
-        private sealed class Plan { internal readonly Dictionary<TargetListSelector_ToggleButton, bool> On = new Dictionary<TargetListSelector_ToggleButton, bool>(); internal bool Laser; }
+        private sealed class Plan { internal readonly Dictionary<TargetListSelector_ToggleButton, bool> On = new Dictionary<TargetListSelector_ToggleButton, bool>(); }
 
         private static Plan Make(string name)
         {
             TargetListSelector t = SceneSingleton<TargetListSelector>.i;
-            Plan p = new Plan { Laser = name == Lased };
-            if (name == HudMode)
-            {
-                HUDOptions o = SceneSingleton<HUDOptions>.i;
-                HUDOptions_Priorities s = o.listModes[(int)o.currentMode].settings;
-                for (int i = 0; i < s.listCategories.Count; i++)
-                {
-                    if (i < 2) p.On[t.toggleFactionItems[i]] = s.listCategories[i].typePriority;
-                    else if (i - 2 < t.toggleUnitTypesItems.Count) p.On[t.toggleUnitTypesItems[i - 2]] = s.listCategories[i].typePriority;
-                }
-                for (int i = 0; i < s.listVehicles.Count && i < t.toggleVehicleTypesItems.Count; i++) p.On[t.toggleVehicleTypesItems[i]] = s.listVehicles[i].typePriority;
-                return p;
-            }
-            bool all = name == Everything || name == Lased;
+            Plan p = new Plan();
+            bool all = name == Everything;
             Type want = name == "AIRCRAFT" ? typeof(AircraftDefinition) : name == "SHIPS" ? typeof(ShipDefinition) : name == "BUILDINGS" ? typeof(BuildingDefinition) : typeof(VehicleDefinition);
             foreach (TargetListSelector_ToggleButton b in t.toggleFactionItems) p.On[b] = all || !b.sameFaction;
             foreach (TargetListSelector_ToggleButton b in t.toggleUnitTypesItems) p.On[b] = all || b.listUnitTypes.Any(d => d != null && d.GetType() == want);
             foreach (TargetListSelector_ToggleButton b in t.toggleVehicleTypesItems)
-                p.On[b] = (name != "AIR DEFENCE" && name != "ARMOUR") || b.listDefinitions.OfType<VehicleDefinition>().Any(d => name == "ARMOUR" ? Armour(d.vehicleType) : AirDefence(d.vehicleType));
+                p.On[b] = name != "AIR DEFENCE" || b.listDefinitions.OfType<VehicleDefinition>().Any(d => AirDefence(d.vehicleType));
             return p;
         }
         private static bool AirDefence(VehicleType v) { return v == VehicleType.AAA || v == VehicleType.IR_SAM || v == VehicleType.R_SAM || v == VehicleType.RDR; }
-        private static bool Armour(VehicleType v) { return v == VehicleType.AFV || v == VehicleType.MBT || v == VehicleType.LCV; }
 
         // The same question the game asks of its buttons, asked of a set that is not in force yet.
         private static bool Hides(Plan p, Unit u)
@@ -49,8 +37,7 @@ namespace CouchPilot
             Type type = u.definition.GetType();
             foreach (TargetListSelector_ToggleButton b in t.toggleUnitTypesItems) if (Off(p, b) && b.listUnitTypes.Any(d => d != null && d.GetType() == type)) return true;
             foreach (TargetListSelector_ToggleButton b in t.toggleVehicleTypesItems) if (Off(p, b) && b.listDefinitions.Contains(u.definition)) return true;
-            FactionHQ hq = SceneSingleton<DynamicMap>.i.HQ;
-            return p.Laser && hq != null && !hq.IsTargetLased(u);
+            return false;
         }
         private static bool Off(Plan p, TargetListSelector_ToggleButton b) { bool on; return p.On.TryGetValue(b, out on) && !on; }
 
@@ -66,14 +53,39 @@ namespace CouchPilot
         internal static void Apply(string name)
         {
             TargetListSelector t = SceneSingleton<TargetListSelector>.i;
-            if (name == HudMode) { t.toggleLaser.Set(false); t.toggleFollowHUD.Set(true); }
+            if (t.toggleFollowHUD.status) t.toggleFollowHUD.Set(false);
+            foreach (KeyValuePair<TargetListSelector_ToggleButton, bool> b in Make(name).On) if (b.Key.status != b.Value) b.Key.Set(b.Value);
+            if (t.toggleLaser.status) t.toggleLaser.Set(false);
+            checkAt = 0f;
+        }
+
+        // The last filter there was, also one put together with the buttons beside the map: how each button stood.
+        private static TargetListSelector lastOf;
+        private static readonly List<bool> last = new List<bool>();
+        private static bool lastLaser, lastFollow;
+        private static IEnumerable<TargetListSelector_ToggleButton> Buttons(TargetListSelector t) { return t.toggleFactionItems.Concat(t.toggleUnitTypesItems).Concat(t.toggleVehicleTypesItems); }
+        private static void Remember(TargetListSelector t)
+        {
+            lastOf = t; lastLaser = t.toggleLaser.status; lastFollow = t.toggleFollowHUD.status;
+            last.Clear();
+            last.AddRange(Buttons(t).Select(b => b.status));
+        }
+
+        // From a filter to everything, and from everything back to that filter.
+        internal static void Flip()
+        {
+            TargetListSelector t = SceneSingleton<TargetListSelector>.i;
+            if (t == null) return;
+            checkAt = 0f;
+            if (Current() != null) { Apply(Everything); return; }
+            if (lastOf != t || last.Count != Buttons(t).Count()) return;
+            if (lastFollow) t.toggleFollowHUD.Set(true); // the game sets the others itself, for the HUD mode there is now
             else
             {
-                if (t.toggleFollowHUD.status) t.toggleFollowHUD.Set(false);
-                Plan p = Make(name);
-                foreach (KeyValuePair<TargetListSelector_ToggleButton, bool> b in p.On) if (b.Key.status != b.Value) b.Key.Set(b.Value);
-                if (t.toggleLaser.status != p.Laser) t.toggleLaser.Set(p.Laser);
+                int i = 0;
+                foreach (TargetListSelector_ToggleButton b in Buttons(t)) { bool on = last[i++]; if (b.status != on) b.Set(on); }
             }
+            if (t.toggleLaser.status != lastLaser) t.toggleLaser.Set(lastLaser);
             checkAt = 0f;
         }
 
@@ -87,14 +99,12 @@ namespace CouchPilot
             if (Time.unscaledTime < checkAt) return now;
             checkAt = Time.unscaledTime + 0.3f;
             now = null;
-            if (!t.toggleLaser.status && t.toggleFactionItems.Concat(t.toggleUnitTypesItems).Concat(t.toggleVehicleTypesItems).All(b => b.status)) return null;
-            if (t.toggleFollowHUD.status) return now = HudMode;
-            foreach (string n in Names)
-            {
-                if (n == HudMode || n == Everything) continue;
-                Plan p = Make(n);
-                if (p.Laser == t.toggleLaser.status && p.On.All(b => b.Key.status == b.Value)) return now = n;
-            }
+            bool all = Buttons(t).All(b => b.status);
+            if (all && !t.toggleLaser.status) return null;
+            Remember(t);
+            if (t.toggleFollowHUD.status) return now = "HUD MODE";
+            if (t.toggleLaser.status) return now = all ? "LASED ONLY" : "CUSTOM";
+            foreach (string n in Names) if (n != Everything && Make(n).On.All(b => b.Key.status == b.Value)) return now = n;
             return now = "CUSTOM";
         }
     }

@@ -3,7 +3,8 @@ using UnityEngine;
 namespace CouchPilot
 {
     // The wheel of filters, there while a button is held, the same one on the map and in flight: D-pad left, if the
-    // player has not changed it. A tap does what the game has on that button, if anything.
+    // player has not changed it. In flight a tap goes from the filter to everything and back, unless the player has given
+    // that button something of the game's as well: then the tap is the game's.
     internal static class FilterWheel
     {
         internal static bool Flying;           // open in flight
@@ -40,7 +41,7 @@ namespace CouchPilot
             if (Pad.Filter.Down) ready = Pad.Look.magnitude < 0.3f;
             else if (!ready) ready = Pad.Look.magnitude < 0.3f;
 
-            if (press.Tapped) { Pad.PassOn(Pad.Filter); return; }
+            if (press.Tapped) { if (!Pad.PassOn(Pad.Filter)) Filters.Flip(); return; }
             if (press.HoldBegan) { Flying = true; Clear(); }
             if (!Flying) return;
             if (Pad.Cancel.Down) { Flying = false; Clear(); press.Drop(); }
