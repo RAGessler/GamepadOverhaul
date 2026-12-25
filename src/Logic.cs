@@ -62,6 +62,19 @@ namespace CouchPilot
             return (float)((way > 0 ? Math.Floor(at + 0.01) + way : Math.Ceiling(at - 0.01) + way) * every);
         }
 
+        // Does a button with these words on it, and this name in the game, lead back out? 1 by its words, 2 by its name, 3 if there is nothing better.
+        public static int LeadsOut(string words, string name, bool mainMenu)
+        {
+            string w = (words ?? "").Trim(' ', '<', '>', '\n').ToLowerInvariant(), n = (name ?? "").ToLowerInvariant();
+            string first = w.Split(' ', '\n')[0];
+            if (first == "back" || first == "cancel" || first == "close" || first == "return" || w == "no" || w == "x") return 1;
+            // Words that say something else count for more than a name. A picture has none.
+            bool picture = w.Length <= 1 || w.StartsWith("\\u"); // the game writes some as the number of a symbol
+            if ((picture || n.Contains("exit_") || n.Contains("cancel")) && (n.Contains("back") || n.Contains("cancel") || n.Contains("close") || n.Contains("exit_") || n.Contains("dismiss"))) return w == "ok" ? 3 : 2;
+            if (w == "ok" || w == "okay" || w == "done" || w == "dismiss") return 3;
+            return mainMenu && w == "main menu" ? 3 : 0; // in a mission that would give up the mission
+        }
+
         // A button's name as it is said on this mod's hints.
         public static string Short(string name)
         {

@@ -362,6 +362,8 @@ namespace CouchPilot
                 Light(cell);
                 return true;
             }
+            if (home != null && Time.unscaledTime < homeUntil && (Usable(home) || Picked(home)) && Reachable((RectTransform)home.transform)) { GameObject g = home; home = null; Light(g); return true; }
+            home = null;
             while (!InList && path.Count > 0) // a window has closed: back to what opened it
             {
                 Window w = path[path.Count - 1];
@@ -595,6 +597,7 @@ namespace CouchPilot
         }
         // What was pressed can still be seen, and what is new asks nothing: a page beside it, not a window in front of it.
         // The frame stays where it is then. Going over to the page is up to the player.
+        private static bool SameKinds(GameObject g, List<GameObject> all) { return all.Any(b => b != g && SameSet(b, g)); }
         private static readonly string[] asks = { "cancel", "close", "confirm", "okay" };
         private static bool Beside(List<GameObject> now)
         {
@@ -602,6 +605,8 @@ namespace CouchPilot
             return clicked != null && (Usable(clicked) || Picked(clicked)) ? Reachable((RectTransform)clicked.transform) : Twin() != null;
         }
 
+        private static GameObject home;          // where to go once a small window has closed
+        private static float homeUntil;
         private static GameObject wish;
         private static bool inControls;          // pressed on the controls screen
         private static HashSet<GameObject> before;
@@ -696,7 +701,17 @@ namespace CouchPilot
             Light(new[] { fly, ask, buy }.FirstOrDefault(Usable));
         }
 
-        private static readonly string[] leave = { "cancel", "back", "close", "return" };
+        // How sure it is that this button leads out: 1 says so, 2 is only named so, 3 is the last way there is. 0 does not.
+        // One of several of a kind is a choice, such as servers that are "Close", and never a way out.
+        private static int WayOut(GameObject g, List<GameObject> all)
+        {
+            if (g.GetComponent<Button>() == null || g.GetComponentInParent<Toggle>() != null || g.name.ToLowerInvariant().Contains("background")) return 0;
+            TMP_Text t = g.GetComponentInChildren<TMP_Text>();
+            Text o = t == null ? g.GetComponentInChildren<Text>() : null;
+            int n = Logic.LeadsOut(t != null ? t.text : o != null ? o.text : "", g.name, GameManager.gameState == GameState.Menu);
+            if (n == 0 && all.Count(b => b.GetComponent<Button>() != null) == 1) n = 3; // a message with one button to put it away
+            return n;
+        }
         private static void Back()
         {
             if (InList) { list.Hide(); return; }
@@ -713,7 +728,8 @@ namespace CouchPilot
                 // A page beside what opened it is left by leaving it. The frame need not be on it.
                 while (path.Count > 0 && path[path.Count - 1].Beside && !Among(path[path.Count - 1], lit)) path.RemoveAt(path.Count - 1);
                 Window w = path.Count > 0 ? path[path.Count - 1] : null;
-                List<GameObject> outs = Find().Where(g => { string t = Words(g); return leave.Any(t.Contains) && !t.Contains("background"); }).OrderBy(g => (Middle((RectTransform)g.transform) - where).sqrMagnitude).ToList();
+                List<GameObject> all = Find();
+                List<GameObject> outs = all.Where(g => WayOut(g, all) > 0 && (!SameKinds(g, all))).OrderBy(g => WayOut(g, all)).ThenBy(g => (Middle((RectTransform)g.transform) - where).sqrMagnitude).ToList();
                 Plugin.Log.LogDebug("back: " + path.Count + " windows, the last from " + (w == null || w.Opener == null ? "nothing" : w.Opener.name + (Usable(w.Opener) ? "" : " (off)")) + ", ways out " + string.Join(", ", outs.Select(g => g.name).ToArray()));
                 GameObject back = w == null ? outs.FirstOrDefault() : outs.FirstOrDefault(w.Inside.Contains);
                 if (w != null && back == null)
@@ -725,7 +741,12 @@ namespace CouchPilot
                     if (from != null) { path.RemoveAt(path.Count - 1); Light(from); return; }
                 }
                 if (back == null) back = outs.FirstOrDefault();
-                if (back != null) { Light(back); Click(); before = null; clicked = null; clickedName = null; }
+                if (back != null)
+                {
+                    // A small window that the frame never went into: it stays where it was.
+                    if (back != lit && (w == null || !w.Inside.Contains(back))) { home = lit; homeUntil = Time.unscaledTime + 1.5f; }
+                    Light(back); Click(); before = null; clicked = null; clickedName = null;
+                }
                 else if (GameplayUI.GameIsPaused && NuclearOption.UI.LeaderboardMenu.IsOpen()) SceneSingleton<NuclearOption.UI.LeaderboardMenu>.i.Close(); // as Escape does
                 return;
             }
