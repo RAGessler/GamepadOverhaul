@@ -61,7 +61,7 @@ namespace CouchPilot
             // Whenever the game wants a cursor, but for the map, which has its own controls, and the mission editor.
             bool open = Plugin.MenusOn.Value && Pad.Ready && EventSystem.current != null && (int)CursorManager.GetFlags() != 0 && !DynamicMap.mapMaximized
                 && GameManager.gameState != GameState.Editor && !NuclearOption.MissionEditorScripts.InputFieldChecker.InsideInputField;
-            if (open && (!wasOpen || plane != hangar)) { if (!wasOpen) hand.Start(!Pad.LastUsed); fresh = true; lostAt = -1f; openedAt = Time.unscaledTime; before = null; list = null; path.Clear(); if (!wasOpen) wish = null; }
+            if (open && (!wasOpen || plane != hangar)) { if (!wasOpen) hand.Start(!Pad.LastUsed); fresh = true; lostAt = -1f; openedAt = Time.unscaledTime; before = null; list = null; path.Clear(); last.Clear(); if (!wasOpen) wish = null; }
             hangar = plane;
             bool was = wasOpen;
             Showing = open;
@@ -104,6 +104,7 @@ namespace CouchPilot
             if (lb.Fires(Pad.LB.Down, Pad.LB.Held && (InList || InRows), now)) Jump(-1);
             if (rb.Fires(Pad.RB.Down, Pad.RB.Held && (InList || InRows), now)) Jump(1);
             if (hangar && Pad.Y.Down && !InList) ToFly();
+            else if (!hangar && Pad.Y.Down && !InList) { GameObject start = Near().FirstOrDefault(g => Words(g).Contains("start mission") && Usable(g)); if (start != null && Reachable((RectTransform)start.transform)) Light(start); }
             if (OnPlane && Pad.Details.Down) { details = !details; Point(lit); }
             if (Pad.Main.Down) Click();
             else if (Pad.B.Down) Back();
@@ -174,7 +175,7 @@ namespace CouchPilot
                 if (c.GetComponentInChildren<DynamicMap>(true) == null) Clickable(c.transform, found);
                 else foreach (Transform t in c.transform) if (t.gameObject.activeInHierarchy && t.GetComponentInChildren<DynamicMap>(true) == null) Clickable(t, found);
             }
-            return found.Where(g => Usable(g) && g.transform is RectTransform && ((RectTransform)g.transform).rect.width > 2f).ToList();
+            return found.Where(g => (Usable(g) || Picked(g)) && g.transform is RectTransform && ((RectTransform)g.transform).rect.width > 2f).ToList();
         }
         private static void Clickable(Transform under, HashSet<GameObject> found)
         {
@@ -192,6 +193,24 @@ namespace CouchPilot
             Selectable s = g.GetComponent<Selectable>();
             return s == null || (s.enabled && s.IsInteractable());
         }
+        // The one in force of a set of tabs or a list: the game switches it off, because pressing it again does nothing.
+        // The frame may still stand on it, or it would skip a place each time it passes.
+        private static bool Picked(GameObject g)
+        {
+            if (hangar || g == null || !g.activeInHierarchy || g.transform.parent == null) return false;
+            Selectable s = g.GetComponent<Selectable>();
+            if (s == null || !s.enabled || s.interactable) return false;
+            int on = 0;
+            foreach (Transform t in g.transform.parent)
+            {
+                if (t == g.transform || !t.gameObject.activeInHierarchy || Kind(t.gameObject) != Kind(g)) continue;
+                if (!Usable(t.gameObject)) return false; // more than one is off, so off means something else
+                on++;
+            }
+            return on > 0;
+        }
+        private static string Kind(GameObject g) { return g.name.Split('(')[0].Trim(); }
+        private static bool SameSet(GameObject a, GameObject b) { return a.transform.parent == b.transform.parent && Kind(a) == Kind(b); }
         // Where a mouse click would land on it, or would after scrolling to it.
         private static bool Reachable(RectTransform t)
         {
@@ -223,12 +242,15 @@ namespace CouchPilot
             if (g == null) return;
             lit = g;
             Lit = (RectTransform)g.transform;
+            if (g.transform.parent != null) last[g.transform.parent] = g;
             ScrollTo(Lit);
             where = Middle(Lit);
             lostAt = -1f;
             Point(g);
         }
 
+        // Where the frame was last in each column, to come back to.
+        private static readonly Dictionary<Transform, GameObject> last = new Dictionary<Transform, GameObject>();
         private static bool details;
         private static readonly FieldInfo hintF = F(typeof(ShowHoverText), "hover");
         internal static bool OnPlane { get { return hangar && lit != null && !InList && lit.GetComponentInParent<AircraftSelectionButton>() != null; } }
@@ -288,7 +310,7 @@ namespace CouchPilot
         // The first frame, and a new one when what was framed is gone.
         private static bool Keep()
         {
-            if (!fresh && Usable(lit)) { lostAt = -1f; return true; }
+            if (!fresh && (Usable(lit) || Picked(lit))) { lostAt = -1f; return true; }
             // The game makes the aircraft buttons anew just after opening, so start when they are in place, or start over.
             if (hangar && Time.unscaledTime - openedAt < 1f) fresh = true;
             if (fresh && Time.unscaledTime - openedAt < (hangar ? 0.2f : 0.05f)) return false;
@@ -316,11 +338,10 @@ namespace CouchPilot
             if (Time.unscaledTime - lostAt < (hangar && Buying ? 1.5f : 0.1f)) return false;
             if (!InList && !hangar && clickedName != null && Time.unscaledTime < clickedAt + 2f && (clicked == null || (clicked == lit && lit.activeInHierarchy)))
             {
-                // Made anew when pressed: the one with the same name. Off now: a page that is chosen, so on to what it lists.
-                GameObject again = Near().Where(g => Words(g) == clickedName).OrderBy(g => (Middle((RectTransform)g.transform) - clickedAtSpot).sqrMagnitude).FirstOrDefault(g => Reachable((RectTransform)g.transform));
-                var rows = again != null || !Chosen() ? null : Near().Where(Scrolls).GroupBy(g => g.GetComponentInParent<ScrollRect>()).OrderByDescending(g => g.Count()).FirstOrDefault();
+                // Made anew when pressed: the one with the same name.
+                GameObject again = Twin();
                 clickedName = null; clicked = null;
-                if (again != null || rows != null) { Light(again ?? Choose(rows)); return true; }
+                if (again != null) { Light(again); return true; }
             }
             if (Donating && !InList)
             {
@@ -390,17 +411,41 @@ namespace CouchPilot
                 return;
             }
             Vector2 mine = Size(Lit);
+            bool rows = !hangar && y != 0 && Scrolls(lit);
+            // With a mission picked, what is to the right of it is starting it, and the way back leads to it.
+            GameObject go = hangar || x == 0 ? null : x > 0 && Kind(lit) == "MissionSelectItem" ? Near().FirstOrDefault(g => Words(g).Contains("start mission"))
+                : x < 0 && Words(lit).Contains("customize mission") ? Near().FirstOrDefault(g => Kind(g) == "MissionSelectItem" && Picked(g)) : null;
+            if (go != null && Reachable((RectTransform)go.transform)) { Light(go); return; }
             var costs = new List<KeyValuePair<float, GameObject>>();
-            foreach (GameObject g in Near())
+            List<GameObject> near = Near();
+            // In a column of the same kind, such as the types of missions or the missions themselves.
+            bool column = !hangar && near.Any(g => g != lit && SameSet(g, lit) && Mathf.Abs(Middle((RectTransform)g.transform).x - where.x) < 4f);
+            foreach (GameObject g in near)
             {
                 if (g == lit) continue;
                 RectTransform t = (RectTransform)g.transform;
                 Vector2 way = Middle(t) - where, both = (Size(t) + mine) / 2f;
                 float cost = Logic.Step(way.x, way.y, both.x, both.y, x, y, y != 0);
+                if (column && y != 0 && cost >= 0f)
+                {
+                    if (Mathf.Abs(way.x) < both.x) cost *= SameSet(g, lit) ? 0.0001f : 0.01f; // up and down stay in the column
+                    else if (rows) continue;                                                  // and a list ends where it ends
+                }
+                // Left and right go to the next column, at whatever height it is.
+                else if (column && x != 0) { float gap = way.x * x - both.x; cost = gap < 0f ? -1f : Mathf.Round(gap / 6f) * 10000f + Mathf.Abs(way.y); }
                 if (cost >= 0f) costs.Add(new KeyValuePair<float, GameObject>(cost, g));
             }
             foreach (KeyValuePair<float, GameObject> c in costs.OrderBy(c => c.Key))
-                if (Reachable((RectTransform)c.Value.transform)) { Light(c.Value); return; }
+            {
+                GameObject to = c.Value, there = null;
+                if (!Reachable((RectTransform)to.transform)) continue;
+                // Back in a column, at the place left before.
+                if (!hangar && x != 0 && to.transform.parent != null && !last.TryGetValue(to.transform.parent, out there)) there = Near().FirstOrDefault(g => SameSet(g, to) && Picked(g));
+                if (to.transform.parent != lit.transform.parent && there != null && there != to && (Usable(there) || Picked(there))
+                    && Mathf.Abs(Middle((RectTransform)there.transform).x - Middle((RectTransform)to.transform).x) < 4f && Reachable((RectTransform)there.transform)) to = there;
+                Light(to);
+                return;
+            }
         }
 
         // ---- sliders: only once pressed, so that going past one changes nothing ----
@@ -544,6 +589,19 @@ namespace CouchPilot
             Light(b.gameObject);
         }
 
+        private static GameObject Twin()
+        {
+            return Near().Where(g => Words(g) == clickedName).OrderBy(g => (Middle((RectTransform)g.transform) - clickedAtSpot).sqrMagnitude).FirstOrDefault(g => Reachable((RectTransform)g.transform));
+        }
+        // What was pressed can still be seen, and what is new asks nothing: a page beside it, not a window in front of it.
+        // The frame stays where it is then. Going over to the page is up to the player.
+        private static readonly string[] asks = { "cancel", "close", "confirm", "okay" };
+        private static bool Beside(List<GameObject> now)
+        {
+            if (hangar || now.Any(g => !Words(g).Contains("start mission") && asks.Any(Words(g).Contains))) return false;
+            return clicked != null && (Usable(clicked) || Picked(clicked)) ? Reachable((RectTransform)clicked.transform) : Twin() != null;
+        }
+
         private static GameObject wish;
         private static bool inControls;          // pressed on the controls screen
         private static HashSet<GameObject> before;
@@ -562,9 +620,11 @@ namespace CouchPilot
         }
 
         // The windows gone into, the last one on top.
-        private sealed class Window { internal GameObject Opener; internal string Name; internal Vector2 At; internal Transform Among; internal HashSet<GameObject> Inside; }
+        private sealed class Window { internal GameObject Opener; internal string Name; internal Vector2 At; internal Transform Among; internal HashSet<GameObject> Inside; internal bool Beside; }
         private static readonly List<Window> path = new List<Window>();
         // Pages that another page has replaced since are not on the way back.
+        // On the page itself, or in a list on it that has been written anew.
+        private static bool Among(Window w, GameObject g) { return w.Inside.Contains(g) || w.Inside.Any(i => i != null && i != w.Opener && SameSet(i, g)); }
         private static void Forget() { path.RemoveAll(w => !w.Inside.Any(Usable)); }
         private static void Follow()
         {
@@ -577,7 +637,8 @@ namespace CouchPilot
             if (now.Count > 1 && inControls && Controls.ScreenOpen)
             {
                 // Its questions come and go in front of the list, and the frame returns to the place in question.
-                Light(Controls.Remembered(now) ?? Choose(now));
+                GameObject cell = Controls.Remembered(Near());
+                Light(cell != null && Reachable((RectTransform)cell.transform) ? cell : Choose(now));
                 before = null;
             }
             else if (now.Count > 1)
@@ -586,7 +647,11 @@ namespace CouchPilot
                 int same = path.FindIndex(w => w.Among != null && w.Among == clickedAmong); // another page of the same set takes the place of the last
                 if (same >= 0) path.RemoveRange(same, path.Count - same);
                 Plugin.Log.LogDebug("into a window of " + now.Count + " from " + clickedName + ", " + path.Count + " above it");
-                path.Add(new Window { Opener = clicked, Name = clickedName, At = clickedAtSpot, Among = clickedAmong, Inside = new HashSet<GameObject>(now) });
+                bool beside = Beside(now);
+                path.Add(new Window { Beside = beside, Opener = clicked, Name = clickedName, At = clickedAtSpot, Among = clickedAmong, Inside = new HashSet<GameObject>(now) });
+                before = null;
+                foreach (GameObject g in now) last.Remove(g.transform.parent); // a new list starts afresh
+                if (beside) return;
                 // Into the list, if there is one.
                 var rows = now.Where(Scrolls).GroupBy(g => g.GetComponentInParent<ScrollRect>()).OrderByDescending(g => g.Count()).FirstOrDefault();
                 Light(rows != null ? Choose(rows) : (hangar ? now.FirstOrDefault(g => g.GetComponent<TMP_Dropdown>() != null) : null) ?? Choose(now));
@@ -645,6 +710,8 @@ namespace CouchPilot
             if (!hangar)
             {
                 Forget();
+                // A page beside what opened it is left by leaving it. The frame need not be on it.
+                while (path.Count > 0 && path[path.Count - 1].Beside && !Among(path[path.Count - 1], lit)) path.RemoveAt(path.Count - 1);
                 Window w = path.Count > 0 ? path[path.Count - 1] : null;
                 List<GameObject> outs = Find().Where(g => { string t = Words(g); return leave.Any(t.Contains) && !t.Contains("background"); }).OrderBy(g => (Middle((RectTransform)g.transform) - where).sqrMagnitude).ToList();
                 Plugin.Log.LogDebug("back: " + path.Count + " windows, the last from " + (w == null || w.Opener == null ? "nothing" : w.Opener.name + (Usable(w.Opener) ? "" : " (off)")) + ", ways out " + string.Join(", ", outs.Select(g => g.name).ToArray()));
@@ -652,7 +719,8 @@ namespace CouchPilot
                 if (w != null && back == null)
                 {
                     // Nothing to close, it only stands beside the rest. Lists make their rows anew: then the one in that place.
-                    GameObject from = Usable(w.Opener) && Reachable((RectTransform)w.Opener.transform) ? w.Opener
+                    GameObject opener = w.Beside && w.Among != null && last.ContainsKey(w.Among) && last[w.Among] != null ? last[w.Among] : w.Opener;
+                    GameObject from = (Usable(opener) || Picked(opener)) && Reachable((RectTransform)opener.transform) ? opener
                         : Near().Where(g => !w.Inside.Contains(g) && (Middle((RectTransform)g.transform) - w.At).magnitude < Screen.height * 0.05f).OrderBy(g => (Middle((RectTransform)g.transform) - w.At).sqrMagnitude).FirstOrDefault(g => Reachable((RectTransform)g.transform));
                     if (from != null) { path.RemoveAt(path.Count - 1); Light(from); return; }
                 }
