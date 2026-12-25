@@ -161,7 +161,7 @@ namespace CouchPilot
             filter.rectTransform.anchorMin = filter.rectTransform.anchorMax = new Vector2(0.5f, map ? 0.875f : 0.86f);
             Put(filter, f == null ? null : "FILTER: " + f, warn);
 
-            side.rectTransform.anchoredPosition = new Vector2(24f, Menus.Hangar ? -24f : -72f); // elsewhere the game writes its version up there
+            side.rectTransform.anchoredPosition = new Vector2(24f, Menus.Hangar ? -178f : -72f); // below the game's messages there, and elsewhere below its version
             string x = Pad.Label(Pad.Main), back = Pad.Label(Pad.B), send = Pad.Label(Pad.Second), panels = Pad.Label(Pad.Panels), jump = Pad.Label(Pad.LB) + " / " + Pad.Label(Pad.RB);
             string step = Pad.Before.Same(Pad.Left) && Pad.Next.Same(Pad.Right) && Pad.ZoomIn.Same(Pad.Above) && Pad.ZoomOut.Same(Pad.Below) ? "D-PAD next / zoom"
                 : Pad.Label(Pad.Before) + " / " + Pad.Label(Pad.Next) + " next   " + Pad.Label(Pad.ZoomIn) + " / " + Pad.Label(Pad.ZoomOut) + " zoom";
@@ -171,6 +171,7 @@ namespace CouchPilot
                 : Menus.InList ? x + " take   " + back + " close\n" + jump + " jump"
                 : Menus.Carrying ? "D-PAD or L-STICK move\nLET GO of " + x + " to drop it\n" + back + " cancel"
                 : Menus.Movable ? x + " remove\nHOLD " + x + " to move it\n" + back + " back"
+                : Menus.Donating ? x + (Menus.OnSlider ? " adjust   " : " press   ") + back + " back\n" + Pad.Label(Pad.Y) + " to CONFIRM"
                 : Menus.InRows ? x + " press   " + back + " back\n" + jump + " jump\nR-STICK turn\n" + Pad.Label(Pad.Y) + " to FLY"
                 : x + (Menus.OnSlider ? " adjust   " : " press   ") + back + " back\n" + jump + " aircraft\nR-STICK turn" + (Menus.OnPlane ? "\n" + Pad.Label(Pad.Details) + " details" : "") + "\n" + Pad.Label(Pad.Y) + " to FLY", calm);
             Put(hints, !Plugin.Hints.Value || !(MapPad.Active || FilterWheel.Flying) ? null
@@ -208,8 +209,9 @@ namespace CouchPilot
                 edge.rectTransform.sizeDelta = Vector2.one * (Menus.Active && Menus.InList ? 2f : 10f); // rows stand close together there
                 edge.color = Menus.Active && Menus.Sliding ? warn : Color.white;
                 RectTransform t = framed;
-                light.position = Menus.OnScreen(t, t.rect.center);
-                Vector2 a = Menus.OnScreen(t, t.rect.min), z = Menus.OnScreen(t, t.rect.max);
+                Rect part = Menus.Active ? Menus.Seen(t) : t.rect;
+                light.position = Menus.OnScreen(t, part.center);
+                Vector2 a = Menus.OnScreen(t, part.min), z = Menus.OnScreen(t, part.max);
                 light.sizeDelta = new Vector2(Mathf.Abs(z.x - a.x), Mathf.Abs(z.y - a.y)) / light.lossyScale.x;
             }
             wheel.SetActive(FilterWheel.Open);

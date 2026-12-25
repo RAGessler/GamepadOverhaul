@@ -85,6 +85,7 @@ namespace CouchPilot
 
             if (hangar) Turn();
             WatchList();
+            ToCargo();
             Follow();
             if (!Keep()) return;
             // A bought aircraft can be flown a moment later, so that is where to go.
@@ -124,15 +125,36 @@ namespace CouchPilot
 
         // ---- what there is to go to ----
 
+        // The window to donate is up. Nothing beside it counts then.
+        internal static bool Donating { get { return Hangar && menu != null && ((GameObject)donateF.GetValue(menu)).activeInHierarchy; } }
+        private static readonly FieldInfo[] confirms = { F(typeof(ContributeToFaction), "contributeConfirm"), F(typeof(ContributeToFaction), "giveVehicleConfirm"), F(typeof(ContributeToFaction), "giveAirframesConfirm") };
         private static GameObject Fly { get { return ((Button)flyF.GetValue(menu)).gameObject; } }
-        private static Vector2 Middle(RectTransform t) { return OnScreen(t, t.rect.center); }
+        private static Vector2 Middle(RectTransform t) { return OnScreen(t, Seen(t).center); }
+        // The part of it that can be seen. With custom cargo chosen, the game puts the button to manage it on top of the
+        // list of weapons, all but the arrow. The arrow is where a mouse opens the list then.
+        internal static Rect Seen(RectTransform t)
+        {
+            Rect all = t.rect;
+            Button over = Over(t);
+            if (over == null) return all;
+            RectTransform b = (RectTransform)over.transform;
+            float right = t.InverseTransformPoint(b.TransformPoint(b.rect.max)).x;
+            if (right > all.xMin && right < all.xMax - 4f) all.xMin = right;
+            return all;
+        }
+        private static Button Over(RectTransform t)
+        {
+            WeaponSelector w = !hangar || t.GetComponent<TMP_Dropdown>() == null ? null : t.GetComponentInParent<WeaponSelector>();
+            Button b = w == null ? null : (Button)cargoB.GetValue(w);
+            return b != null && b.isActiveAndEnabled && b.transform != t ? b : null;
+        }
         internal static Vector2 OnScreen(RectTransform t, Vector2 p)
         {
             Canvas c = t.GetComponentInParent<Canvas>();
             c = c == null ? null : c.rootCanvas;
             return RectTransformUtility.WorldToScreenPoint(c == null || c.renderMode == RenderMode.ScreenSpaceOverlay ? null : c.worldCamera, t.TransformPoint(p));
         }
-        private static Vector2 Size(RectTransform t) { Vector2 s = OnScreen(t, t.rect.max) - OnScreen(t, t.rect.min); return new Vector2(Mathf.Abs(s.x), Mathf.Abs(s.y)); }
+        private static Vector2 Size(RectTransform t) { Rect r = Seen(t); Vector2 s = OnScreen(t, r.max) - OnScreen(t, r.min); return new Vector2(Mathf.Abs(s.x), Mathf.Abs(s.y)); }
 
         private static List<GameObject> Find() { return InList ? Items() : Near().Where(g => Reachable((RectTransform)g.transform)).ToList(); }
         // Everything there is, also what is covered by something. Asking about that takes time, so only ask where it matters.
@@ -141,10 +163,10 @@ namespace CouchPilot
             // Unity keeps a list of all buttons, lists and sliders in use. Things that are clicked without being one of
             // those are looked for in the menus, but not on the map, which has thousands.
             var found = new HashSet<GameObject>();
-            Transform root = hangar ? menu.GetComponentInParent<Canvas>().rootCanvas.transform : null;
+            Transform root = hangar ? Donating ? ((GameObject)donateF.GetValue(menu)).transform : menu.GetComponentInParent<Canvas>().rootCanvas.transform : null;
             foreach (Selectable x in Selectable.allSelectablesArray)
                 if (x != null && Counts(x) && (root == null || x.transform.IsChildOf(root))) found.Add(x.gameObject);
-            if (hangar) Clickable(menu.transform, found);
+            if (hangar) Clickable(Donating ? root : menu.transform, found);
             else foreach (GraphicRaycaster r in Object.FindObjectsByType<GraphicRaycaster>(FindObjectsSortMode.None))
             {
                 Canvas c = r.GetComponent<Canvas>();
@@ -182,7 +204,9 @@ namespace CouchPilot
             }
             hits.Clear();
             EventSystem.current.RaycastAll(new PointerEventData(EventSystem.current) { position = at }, hits);
-            return hits.Count > 0 && hits[0].gameObject.transform.IsChildOf(t);
+            // The box with a hint goes wherever the pointer goes, so what it covers now can be reached all the same.
+            for (int i = 0; i < hits.Count; i++) if (hits[i].gameObject.GetComponentInParent<HoverText>() == null) return hits[i].gameObject.transform.IsChildOf(t);
+            return false;
         }
         // The game draws an open list far above everything else.
         internal static int ListLayer { get { Transform box = list == null ? null : list.transform.Find("Dropdown List"); Canvas c = box == null ? null : box.GetComponent<Canvas>(); return c == null ? 0 : c.sortingOrder; } }
@@ -214,6 +238,8 @@ namespace CouchPilot
         {
             if (EventSystem.current == null) { hovered.Clear(); return; }
             PointerEventData e = new PointerEventData(EventSystem.current) { position = where };
+            // The hint about a column of vehicles goes beside the list, not over the next ones.
+            if (g != null && Donating) e.position = OnScreen((RectTransform)g.transform, new Vector2(((RectTransform)g.transform).rect.xMax, ((RectTransform)g.transform).rect.center.y));
             foreach (GameObject old in hovered) if (old != null) ExecuteEvents.Execute(old, e, ExecuteEvents.pointerExitHandler);
             hovered.Clear();
             if (g == null) return;
@@ -286,7 +312,7 @@ namespace CouchPilot
             }
             if (lostAt < 0f) lostAt = Time.unscaledTime;
             if (before != null && Time.unscaledTime < clickedAt + 1f) return false; // something is opening
-            if (hangar && Buying && Usable(Fly)) { Light(Fly); return true; } // not to "sell" next to it
+            if (hangar && !Donating && Buying && Usable(Fly)) { Light(Fly); return true; } // not to "sell" next to it
             if (Time.unscaledTime - lostAt < (hangar && Buying ? 1.5f : 0.1f)) return false;
             if (!InList && !hangar && clickedName != null && Time.unscaledTime < clickedAt + 2f && (clicked == null || (clicked == lit && lit.activeInHierarchy)))
             {
@@ -295,6 +321,15 @@ namespace CouchPilot
                 var rows = again != null || !Chosen() ? null : Near().Where(Scrolls).GroupBy(g => g.GetComponentInParent<ScrollRect>()).OrderByDescending(g => g.Count()).FirstOrDefault();
                 clickedName = null; clicked = null;
                 if (again != null || rows != null) { Light(again ?? Choose(rows)); return true; }
+            }
+            if (Donating && !InList)
+            {
+                // Its pages take each other's place, so on to the first thing on the new one.
+                GameObject on = Choose(Find());
+                if (on == null) return false;
+                before = null;
+                Light(on);
+                return true;
             }
             if (Controls.ScreenOpen)
             {
@@ -488,12 +523,25 @@ namespace CouchPilot
         // A list that opens takes the frame to the entry in force. One that closes gives it back.
         private static void WatchList()
         {
-            if (list != null && !list.IsExpanded) { GameObject back = list.gameObject; list = null; if (back.activeInHierarchy) Light(back); }
+            if (list != null && !list.IsExpanded) { GameObject back = list.gameObject; picked = list; pickedAt = Time.unscaledTime; list = null; if (back.activeInHierarchy) Light(back); }
             if (list != null || Time.unscaledTime > clickedAt + 1f) return;
             list = Selectable.allSelectablesArray.OfType<TMP_Dropdown>().FirstOrDefault(x => x.IsExpanded);
             if (list == null) return;
             List<GameObject> items = Items();
             Light(items.FirstOrDefault(i => i.GetComponent<Toggle>().isOn) ?? items.FirstOrDefault());
+        }
+
+        // Custom cargo just taken from the list: on to the button that opens the hold, which has appeared over it.
+        private static TMP_Dropdown picked;
+        private static float pickedAt;
+        private static void ToCargo()
+        {
+            if (picked == null || InList) return;
+            if (lit != picked.gameObject || Time.unscaledTime > pickedAt + 1.5f) { picked = null; return; }
+            Button b = Over((RectTransform)picked.transform);
+            if (b == null || Way() != 0) return;
+            picked = null;
+            Light(b.gameObject);
         }
 
         private static GameObject wish;
@@ -567,12 +615,18 @@ namespace CouchPilot
                 if (items.Count > 0) Light(items[Mathf.Clamp(items.IndexOf(lit) + way * 8, 0, items.Count - 1)]);
                 return;
             }
-            if (!hangar || CargoOpen) return; // changing the aircraft now would throw the cargo away
+            if (!hangar || CargoOpen || Donating) return; // changing the aircraft now would throw the cargo away
             if (way > 0) Planes.NextAircraft(); else Planes.PreviousAircraft();
         }
 
         private static void ToFly()
         {
+            if (Donating)
+            {
+                ContributeToFaction give = ((GameObject)donateF.GetValue(menu)).GetComponentInChildren<ContributeToFaction>(true);
+                Light(give == null ? null : confirms.Select(f => (Button)f.GetValue(give)).Where(b => b != null).Select(b => b.gameObject).FirstOrDefault(Usable));
+                return;
+            }
             GameObject fly = Fly, buy = ((Button)buyF.GetValue(Planes)).gameObject, ask = ((Button)askF.GetValue(Planes)).gameObject;
             Light(new[] { fly, ask, buy }.FirstOrDefault(Usable));
         }
@@ -616,7 +670,15 @@ namespace CouchPilot
                 return;
             }
             GameObject donate = (GameObject)donateF.GetValue(menu);
-            if (donate.activeInHierarchy) { donate.SetActive(false); Light(((Button)donateB.GetValue(menu)).gameObject); return; }
+            if (donate.activeInHierarchy)
+            {
+                // Its own way back: a page first, then out. Just switched off, it would open on the old page, empty.
+                GameObject cancel = Find().FirstOrDefault(g => Words(g).Contains("cancel"));
+                if (cancel != null) { Light(cancel); Click(); before = null; clicked = null; clickedName = null; return; }
+                donate.SetActive(false);
+                Light(((Button)donateB.GetValue(menu)).gameObject);
+                return;
+            }
             menu.ReturnToMap();
         }
 

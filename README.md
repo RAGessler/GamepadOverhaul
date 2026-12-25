@@ -1,6 +1,6 @@
 # Couch Pilot
 
-Pick targets in Nuclear Option with a gamepad, without reaching for the mouse. Version 0.8.0, not released.
+Pick targets in Nuclear Option with a gamepad, without reaching for the mouse. Version 0.8.1, not released.
 
 | Button | Flying | Big map | Panels beside the map |
 |---|---|---|---|
@@ -18,7 +18,8 @@ Pick targets in Nuclear Option with a gamepad, without reaching for the mouse. V
 Stick and countermeasures keep working with the map open. The trigger does not: nothing fires there, and a button pressed in a menu does nothing in flight until it has been let go.
 
 - The filter wheel, in flight and on the map: hold D-pad left, point with the right stick, let go of the D-pad to set. Letting go without pointing cancels, and in flight B does too.
-- Filters are the game's own. They hold on the HUD too, and the game drops targets a filter hides.
+- Filters press the game's own filter buttons. They decide what can be targeted, on the map and in the cockpit view, and the game drops targets a filter hides. Which symbols the HUD draws is up to the game's HUD mode, not to these filters.
+- The wheel only presses those buttons, so a filter does the same as with a mouse. "Air defence" is the game's AAA, IR SAM, R SAM and RDR. A SAM or gun in a fixed position is a building to the game and needs its BLD button: right stick click on the map steps into the panels, where every single filter can be switched.
 - Without an aircraft, the map picks airfields: D-pad left/right steps through them, X selects one, X again opens the aircraft menu.
 - In the cockpit view the look slows down near a unit, and the target button takes the one nearest to the middle of the view. Only on a gamepad.
 - Menus and pop-ups always have a button selected, never one that quits, restarts or sells if there is another.
@@ -53,7 +54,9 @@ A frame moves over everything a mouse could click. What is framed counts as poin
 | B | one step back: list, cargo or donate window, then the map |
 | LB / RB | previous / next aircraft; in a long list or the cargo list, jump by eight |
 | Right stick | turn the aircraft; click on an aircraft button: show or hide its figures (rank, owned, supply) |
-| Y | to Fly, or to getting the aircraft first |
+| Y | to Fly, or to getting the aircraft first; in the donate window to Confirm |
+
+With custom cargo chosen, the frame goes on to Manage Cargo. The weapon list is the small arrow to the right of it then.
 
 All other menus work the same way: main menu, pause menu, settings, mission list and pop-ups.
 
