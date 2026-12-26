@@ -53,7 +53,7 @@ namespace GamepadOverhaul
             LB = Set("PageBack", "Menus: jump back", "Left Shoulder", "Throttle", Pole.Negative),
             RB = Set("PageOn", "Menus: jump ahead", "Right Shoulder", "Throttle"),
             Details = Set("Details", "Menus: details, customize", "Right Stick Button", "Center"),
-            MapFilter = Set("MapFilter", "Map: filter wheel (hold)", "D-Pad Left", Controls.Wheel);
+            MapFilter = Set("MapFilter", "Map: filter wheel (hold)", "D-Pad Up", "Next Countermeasure");
         private static readonly Key[] Ways = { Left, Right, Above, Below }, OnMap = { MapFilter, Before, Next, ZoomIn, ZoomOut, Panels, Main, Second }, InMenus = { B, Y, LB, RB, Details, Nozzle, Select, Cancel };
         private static readonly Key[] All = Ways.Concat(OnMap).Concat(InMenus).Concat(new[] { Filter, Wheel }).ToArray();
         internal static bool Known { get { return All.Length > 0; } } // the entries above exist once this class has been used

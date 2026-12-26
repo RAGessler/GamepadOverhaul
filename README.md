@@ -8,7 +8,7 @@ A Nuclear Option mod that makes the whole game playable on a gamepad, without re
 
 - **Map with a crosshair.** The right stick moves the map under it and it settles on units nearby. X targets, D-pad left and right step from enemy to enemy.
 - **Picking targets by looking.** In the cockpit the view slows down near a unit and settles on it, and the icon of the one you would take lights up.
-- **Filter wheel.** Hold D-pad up in flight or D-pad left on the map, point, let go: all, air defence, vehicles, aircraft, buildings or ships.
+- **Filter wheel.** Hold D-pad up, point, let go: all, air defence, vehicles, aircraft, buildings or ships. The same in flight and on the map.
 - **All menus.** A frame moves over everything a mouse could click, from the main menu to weapons, fuel and cargo. X presses, B goes back.
 - **Orders, nozzles and tilting wings** from the gamepad.
 - **Your own buttons.** They are set in the game's own controls screen.
@@ -34,10 +34,10 @@ Needs BepInEx 5. Download [`GamepadOverhaul.dll`](https://github.com/RAGessler/G
 
 | Button | Flying | Big map | Panels beside the map |
 |---|---|---|---|
-| D-pad left | the game's wheel menu | hold: filter wheel, tap: previous enemy | move |
-| D-pad right | the game's weapon button | next enemy | move |
-| D-pad up | tap: countermeasure type, hold: filter wheel | zoom in | move |
-| D-pad down | gear | zoom out | move |
+| D-pad left | hold: the game's wheel menu | previous enemy | move |
+| D-pad right | tap: next weapon, hold: weapon wheel, as in the game | next enemy | move |
+| D-pad up | tap: countermeasure type, hold: filter wheel | tap: zoom in a step, hold: filter wheel | move |
+| D-pad down | gear | zoom out a step, goes on while held | move |
 | Right stick | look | move the map under the crosshair | |
 | X (Select) | target what you look at, as in the game | target the marked unit | press, hold on a filter: only this one |
 | A | fires | with own units selected: send them, hold: halt them | |
@@ -47,7 +47,7 @@ Needs BepInEx 5. Download [`GamepadOverhaul.dll`](https://github.com/RAGessler/G
 
 Stick and countermeasures keep working with the map open. The trigger does not: nothing fires there, and a button pressed in a menu does nothing in flight until it has been let go.
 
-- The filter wheel: hold D-pad up in flight or D-pad left on the map, point with the right stick, let go of the D-pad to set. Letting go without pointing cancels, and in flight B does too.
+- The filter wheel: hold D-pad up, in flight or on the map, point with the right stick, let go of the D-pad to set. Letting go without pointing cancels, and in flight B does too.
 - Clockwise from the top: All, Air defence, Vehicles, Aircraft, Buildings, Ships. All but the first are enemies only. It is meant for a quick change in flight; anything finer is set with the game's own filter buttons beside the map.
 - To switch a filter off in flight, hold D-pad up, push the right stick up to All and let go. If you put the filter wheel on a button that has nothing of the game's, a tap on it goes from the filter to All and back to the last filter.
 - Filters press the game's own filter buttons. They decide what can be targeted, on the map and in the cockpit view, and the game drops targets a filter hides. Which symbols the HUD draws is up to the game's HUD mode, not to these filters.
@@ -71,7 +71,7 @@ In the game: Settings, Controls, Edit Control Bindings. Gamepad Overhaul is the 
 
 - The list opens on the gamepad you are holding.
 - These buttons share with the game's on purpose, because they count on the map and in menus, so the game does not ask whether to replace what is there. In flight only the filter wheel and the nozzles count.
-- Previous unit and filter wheel may share a button: a tap is the one, holding it the other.
+- On the map the filter wheel shares its button with zooming in: a tap is the one, holding it the other. It can share with the other map buttons in the same way.
 - Moving through menus is always the D-pad and the left stick. Moving the map is the right stick.
 - The filter wheel in flight and the one on the map are two rows in that list, so they can be on different buttons or on the same one.
 - **Coming from 0.9.1 or older:** the filter wheel in flight and the game's wheel menu change places, so the game's is back on D-pad left. Only if both were on their usual buttons; what you set yourself stays.

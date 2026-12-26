@@ -2,8 +2,8 @@ using UnityEngine;
 
 namespace GamepadOverhaul
 {
-    // The wheel of filters, there while a button is held: D-pad up in flight, D-pad left on the map, if the player has not
-    // changed them. In flight a tap is what the game has on that button, the next countermeasure. If the player puts the
+    // The wheel of filters, there while a button is held: D-pad up, in flight and on the map, if the player has not
+    // changed it. In flight a tap is what the game has on that button, the next countermeasure, on the map it zooms in. If the player puts the
     // wheel on a button without anything of the game's, a tap goes from the filter to everything and back.
     internal static class FilterWheel
     {

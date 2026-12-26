@@ -19,8 +19,9 @@ namespace GamepadOverhaul
 
         private static readonly FieldInfo offset = AccessTools.Field(typeof(DynamicMap), "positionOffset"), lookup = AccessTools.Field(typeof(DynamicMap), "iconLookup");
         private static Dictionary<Unit, UnitMapIcon> Icons { get { return (Dictionary<Unit, UnitMapIcon>)lookup.GetValue(Map); } }
-        private static readonly Press left = new Press();
-        private static readonly Repeat right = new Repeat(), before = new Repeat();
+        private static readonly Press wheel = new Press();
+        private static readonly Repeat right = new Repeat(), before = new Repeat(), closer = new Repeat(), further = new Repeat();
+        private static float zoomTo;           // on the way to this zoom, 0 when there
         private static bool wasOpen, moved;
         private static readonly Hand hand = new Hand();
         private static Unit held;              // the map stays on this one until the stick moves
@@ -47,28 +48,28 @@ namespace GamepadOverhaul
             if (open && !wasOpen)
             {
                 hand.Start(!Pad.LastUsed);
-                moved = false; held = null; goTo = null; round.Clear(); at = -1;
+                moved = false; held = null; goTo = null; zoomTo = 0f; round.Clear(); at = -1;
                 Pad.Bindings();
-                left.Drop();
+                wheel.Drop();
             }
             wasOpen = open;
-            if (!open || Screens.Busy) { if (Active) Leave(); Pad.Block(false, false); left.Tick(Pad.MapFilter.Held, Time.unscaledTime, 0.3f); return; }
+            if (!open || Screens.Busy) { if (Active) Leave(); Pad.Block(false, false); wheel.Tick(Pad.MapFilter.Held, Time.unscaledTime, 0.3f); return; }
 
             hand.Tick(Pad.Look.magnitude > 0.4f || Pad.MapFilter.Down || Pad.Before.Down || Pad.Next.Down || Pad.ZoomIn.Down || Pad.ZoomOut.Down || Pad.Panels.Down || (Mode == State.Panels && (Pad.Left.Down || Pad.Right.Down || Pad.Above.Down || Pad.Below.Down)) || ((Pad.Main.Down || Pad.Second.Down) && Pad.LastUsed));
-            if (hand.Mouse) { if (Active) Leave(); Pad.Block(false, false); left.Tick(Pad.MapFilter.Held, Time.unscaledTime, 0.3f); return; }
+            if (hand.Mouse) { if (Active) Leave(); Pad.Block(false, false); wheel.Tick(Pad.MapFilter.Held, Time.unscaledTime, 0.3f); return; }
 
             if (Mode == State.Off) Mode = State.Map;
 
-            left.Tick(Pad.MapFilter.Held, Time.unscaledTime, 0.3f);
+            wheel.Tick(Pad.MapFilter.Held, Time.unscaledTime, 0.3f);
             if (Mode == State.Panels)
             {
-                left.Drop();
+                wheel.Drop();
                 if (Pad.Panels.Down || Pad.B.Down || Pad.Cancel.Down || !Panels.Tick()) { Panels.Close(); Mode = State.Map; }
             }
             else
             {
                 if (Pad.Panels.Down && Mode == State.Map && Panels.Open()) { Mode = State.Panels; Under = null; }
-                else if (left.HoldBegan) { Mode = State.Wheel; FilterWheel.Clear(); }
+                else if (wheel.HoldBegan) { Mode = State.Wheel; FilterWheel.Clear(); }
                 if (Mode == State.Wheel) Wheel();
                 else if (Mode == State.Map) { Move(); if (Pad.Main.Down) Take(); }
             }
@@ -103,9 +104,12 @@ namespace GamepadOverhaul
 
         private static void Wheel()
         {
-            if (left.HoldEnded) { FilterWheel.Set(); Mode = State.Map; round.Clear(); }
+            if (wheel.HoldEnded) { FilterWheel.Set(); Mode = State.Map; round.Clear(); }
             else FilterWheel.Point();
         }
+
+        // A tap where the filter wheel has the same button. Where a button is on its own, it acts at once and goes on while held.
+        private static bool Fires(Pad.Key k, Repeat r) { return k.Same(Pad.MapFilter) ? wheel.Tapped : r.Fires(k.Down, k.Held, Time.unscaledTime); }
 
         private static void Move()
         {
@@ -119,14 +123,17 @@ namespace GamepadOverhaul
                 float slow = near == null ? 1f : Logic.Slow(((Vector2)(near.transform.position - Centre)).magnitude, Screen.height * 0.06f, Plugin.MapSlow.Value);
                 Shift(new Vector2(x, y) * (Screen.height * 0.9f * Plugin.MapSpeed.Value * slow * dt));
             }
-            if (Pad.ZoomIn.Held || Pad.ZoomOut.Held)
+            // In steps, each one twice as close or as far, and it glides there.
+            int step = (Fires(Pad.ZoomIn, closer) ? 1 : 0) - (Fires(Pad.ZoomOut, further) ? 1 : 0);
+            if (step != 0) zoomTo = Mathf.Clamp((zoomTo > 0f ? zoomTo : Map.GetZoomLevel()) * (step > 0 ? 2f : 0.5f), 1f, 40f);
+            if (zoomTo > 0f)
             {
-                float zoom = Map.GetZoomLevel() * Mathf.Exp((Pad.ZoomIn.Held ? 1.6f : -1.6f) * dt);
-                Map.SetZoomLevel(Mathf.Clamp(zoom, 1f, 40f));
+                float zoom = Map.GetZoomLevel(), rest = Mathf.Log(zoomTo / zoom);
+                bool there = Mathf.Abs(rest) < 0.005f;
+                Map.SetZoomLevel(there ? zoomTo : zoom * Mathf.Exp(rest * (1f - Mathf.Exp(-14f * dt))));
+                if (there) zoomTo = 0f;
             }
-            // Back is a tap where the wheel has the same button, and goes on while held where it has one of its own.
-            bool back = Pad.Before.Same(Pad.MapFilter) ? left.Tapped : before.Fires(Pad.Before.Down, Pad.Before.Held, Time.unscaledTime);
-            int way = (back ? -1 : 0) + (right.Fires(Pad.Next.Down, Pad.Next.Held, Time.unscaledTime) ? 1 : 0);
+            int way = (Fires(Pad.Next, right) ? 1 : 0) - (Fires(Pad.Before, before) ? 1 : 0);
             if (way != 0) { if (Choosing) StepField(way); else Step(way); }
 
             Field = Choosing ? NearestField() : null;

@@ -127,7 +127,6 @@ namespace GamepadOverhaul
             if (map.ContainsAction(one) && !map.ContainsAction(two) && (known == null || !known.Contains(two)))
             {
                 ActionElementMap up = usual.GetElementMapsWithAction(one).FirstOrDefault(), left = usual.GetElementMapsWithAction(wheel).FirstOrDefault();
-                foreach (ActionElementMap m in map.GetElementMapsWithAction(one)) map.CreateElementMap(new ElementAssignment(ControllerType.Joystick, m.elementType, m.elementIdentifierId, m.axisRange, UnityEngine.KeyCode.None, ModifierKeyFlags.None, two, m.axisContribution, m.invert));
                 ActionElementMap filter = map.GetElementMapsWithAction(one).FirstOrDefault(), game = map.GetElementMapsWithAction(wheel).FirstOrDefault();
                 if (up != null && left != null && filter != null && game != null && filter.elementIdentifierId == left.elementIdentifierId && game.elementIdentifierId == up.elementIdentifierId)
                 {
@@ -135,6 +134,8 @@ namespace GamepadOverhaul
                     Move(map, game, left.elementIdentifierId);
                     Plugin.Log.LogInfo("The filter wheel is now on " + up.elementIdentifierName + ", the game's wheel menu back on " + left.elementIdentifierName);
                 }
+                // On the map it is wherever it is in flight, as it was.
+                foreach (ActionElementMap m in map.GetElementMapsWithAction(one)) map.CreateElementMap(new ElementAssignment(ControllerType.Joystick, m.elementType, m.elementIdentifierId, m.axisRange, UnityEngine.KeyCode.None, ModifierKeyFlags.None, two, m.axisContribution, m.invert));
             }
             foreach (Entry e in Entries)
                 if ((known == null || !known.Contains(e.Id)) && !map.ContainsAction(e.Id))
