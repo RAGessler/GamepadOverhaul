@@ -10,7 +10,7 @@ namespace CouchPilot
     [BepInPlugin("ragessler.couchpilot", "Couch Pilot", Version)]
     public class Plugin : BaseUnityPlugin
     {
-        internal const string Version = "0.8.8";
+        internal const string Version = "0.8.9";
         internal static ManualLogSource Log;
         internal static ConfigEntry<bool> FlightWheel, NozzlesOn, OrdersOn, MapOn, Hints, Closest, LookMark, MenusOn;
         internal static ConfigEntry<float> TextSize, MapSpeed, MapSlow, MapSnap, LookSlow, LookSnap;
@@ -27,7 +27,7 @@ namespace CouchPilot
             OrdersOn = Config.Bind("Map", "Orders", true, "With units of your own side selected, a button sends them to the crosshair, as a right click does, and halts them when held.");
             LookSlow = Config.Bind("Cockpit view", "SlowOverUnits", 0.6f, new ConfigDescription("How much the right stick slows down when a unit is near the middle of the view. 0 is off.", new AcceptableValueRange<float>(0f, 1f)));
             LookSnap = Config.Bind("Cockpit view", "SnapToUnits", 0.7f, new ConfigDescription("How far from a unit the view still settles on it once the right stick is let go. 0 is off.", new AcceptableValueRange<float>(0f, 1f)));
-            LookMark = Config.Bind("Cockpit view", "FrameTheClosest", true, "On a gamepad a thin frame around the unit the target button would take.");
+            LookMark = Config.Bind("Cockpit view", "HighlightTheClosest", true, "On a gamepad the icon of the unit the target button would take is brighter and a little larger.");
             Closest = Config.Bind("Cockpit view", "TakeTheClosest", true, "On a gamepad the target button takes the unit nearest to the middle of the view. Off: the game's own choice, which also weighs distance and value.");
             MenusOn = Config.Bind("Menus", "GamepadMenus", true, "A frame that moves over everything a mouse could click, in all menus but the mission editor.");
             Hints = Config.Bind("Map", "ShowButtonHints", true, "Show what the buttons do under the map.");
@@ -66,7 +66,7 @@ namespace CouchPilot
         }
         private void LateUpdate()
         {
-            try { Screens.Draw(); }
+            try { CockpitAim.Flat(); Screens.Draw(); }
             catch (Exception ex) { Fail(ex); }
         }
         private void Fail(Exception ex)

@@ -1,6 +1,6 @@
 # Couch Pilot
 
-Pick targets in Nuclear Option with a gamepad, without reaching for the mouse. Version 0.8.8, not released.
+Pick targets in Nuclear Option with a gamepad, without reaching for the mouse. Version 0.8.9, not released.
 
 | Button | Flying | Big map | Panels beside the map |
 |---|---|---|---|
@@ -23,7 +23,7 @@ Stick and countermeasures keep working with the map open. The trigger does not: 
 - Filters press the game's own filter buttons. They decide what can be targeted, on the map and in the cockpit view, and the game drops targets a filter hides. Which symbols the HUD draws is up to the game's HUD mode, not to these filters.
 - The wheel only presses those buttons, so a filter does the same as with a mouse. "Air defence" is the game's AAA, IR SAM, R SAM, RDR and UGV. The Hexhound SAM is a UGV to the game, and the other UGVs come along, because that button takes all or none. A SAM, gun or radar station in a fixed position is a building to the game and needs its BLD button. Right stick click on the map steps into the panels, where every single filter can be switched.
 - Without an aircraft, the map picks airfields: D-pad left/right steps through them, X selects one, X again opens the aircraft menu.
-- In the cockpit view the look slows down near a unit, and the target button takes the one nearest to the middle of the view. A thin frame shows which one that is (`FrameTheClosest`). Only on a gamepad.
+- In the cockpit view the look slows down near a unit, and the target button takes the one nearest to the middle of the view. The game's own icon of that one is brighter and a little larger (`HighlightTheClosest`). Only on a gamepad.
 - Let go of the right stick beside a unit and the view settles on it, as the crosshair does on the map. It does not stay on it while you fly: following a target is the game's own right stick click. `SnapToUnits` under "Cockpit view" sets from how far, 0 is off.
 - Menus and pop-ups always have a button selected, never one that quits, restarts or sells if there is another.
 - After a press the frame stays where it is, also on tabs, mission types and missions. It only moves by itself into a window that opens in front.

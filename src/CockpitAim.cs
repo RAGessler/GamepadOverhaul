@@ -9,7 +9,7 @@ namespace CouchPilot
 {
     // Picking a target by looking at it, with a stick instead of a mouse. The same units as ever can be picked, by the
     // same button and within the same circle. The look slows down near them and settles on one when the stick is let go,
-    // and the button takes the one looked at, which has a thin frame.
+    // and the button takes the one looked at, whose icon is lit up.
     internal static class CockpitAim
     {
         internal static float Speed = 1f;
@@ -61,12 +61,62 @@ namespace CouchPilot
             tiltF.SetValue(cam.cockpitState, tilt + (-Mathf.Atan(off.y * per) * Mathf.Rad2Deg - restY) * part);
         }
 
-        // What the target button would take now, for the frame around it.
-        internal static bool Marked(out Vector2 at)
+        // ---- the game's own icon of what the target button would take is lit up ----
+
+        private const float Bigger = 1.25f;
+        private static bool Marking { get { return Plugin.LookMark.Value && Plugin.Closest.Value && Looking; } }
+        // Paler reads as brighter, but all white would be lost over snow and cloud.
+        private static Color Lit(Color c) { Color l = Color.Lerp(c, Color.white, 0.35f); l.a = 1f; return l; }
+
+        // The 3D HUD works out all its icons anew each frame and then draws them in one go. This is in between.
+        [HarmonyPatch(typeof(PhysicalHUDMarkerManager), "Refresh")]
+        private static class IconPatch
         {
-            at = Vector2.zero;
-            float far;
-            return Plugin.LookMark.Value && Plugin.Closest.Value && !GameplayUI.UIHidden && Looking && Closest(Eye, out far, out at) != null;
+            private static readonly FieldInfo job = AccessTools.Field(typeof(PhysicalHUDMarkerManager), "jobHandle");
+            private static float quiet;
+            private static void Prefix(PhysicalHUDMarkerManager __instance)
+            {
+                CombatHUD hud = SceneSingleton<CombatHUD>.i;
+                if (hud == null || hud.drawUnitMarkers || !Marking) return;
+                try
+                {
+                    ((Unity.Jobs.JobHandle)job.GetValue(__instance)).Complete(); // the game does this first thing too
+                    float far;
+                    Vector2 at;
+                    Unit u = Closest(Eye, out far, out at);
+                    if (u == null) return;
+                    var now = (NativeArray<PhysicalHUDMarkerManager.MarkerData>)asArray.Invoke(markers.GetValue(__instance, null), null);
+                    for (int i = 0; i < now.Length; i++)
+                    {
+                        PhysicalHUDMarkerManager.MarkerData m = now[i];
+                        if (m.persistentId != u.persistentID.Id) continue;
+                        m.color = Lit(m.color);
+                        m.pixelSize *= Bigger;
+                        now[i] = m;
+                    }
+                }
+                catch (System.Exception ex) { if (Time.unscaledTime > quiet) { quiet = Time.unscaledTime + 10f; Plugin.Log.LogError(ex); } }
+            }
+        }
+
+        // The flat HUD keeps a picture for each, and only colours it when something about the unit changes.
+        private static HUDUnitMarker flat;
+        private static Color glow;
+        private static readonly MethodInfo colour = AccessTools.Method(typeof(HUDUnitMarker), "UpdateColor");
+        internal static void Flat()
+        {
+            CombatHUD hud = SceneSingleton<CombatHUD>.i;
+            HUDUnitMarker on = null;
+            if (hud != null && hud.drawUnitMarkers && Marking)
+            {
+                float far;
+                Vector2 at;
+                Unit u = Closest(Eye, out far, out at);
+                if (u != null) on = ((List<HUDUnitMarker>)all.GetValue(hud)).Find(m => m != null && m.unit == u);
+            }
+            if (flat != null && flat != on && flat.image != null && flat.unit != null) colour.Invoke(flat, null);
+            if (on != null && (on != flat || on.image.color != glow)) on.image.color = glow = Lit(on.image.color);
+            flat = on;
         }
 
         private static Vector2 Eye { get { CombatHUD hud = SceneSingleton<CombatHUD>.i; return hud == null || hud.targetDesignator == null ? Vector2.zero : (Vector2)hud.targetDesignator.transform.position; } }
