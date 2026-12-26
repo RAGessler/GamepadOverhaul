@@ -169,6 +169,7 @@ namespace GamepadOverhaul
             Put(side, !Plugin.Hints.Value || !Menus.Active || !withHud ? null
                 : Menus.Sliding ? "LEFT / RIGHT fine\n" + jump + " coarse\n" + x + " done   " + back + " undo"
                 : !Menus.Hangar ? null
+                : Menus.Told ? x + " or " + back + " to close"
                 : Menus.InList ? x + " take   " + back + " close\n" + jump + " jump"
                 : Menus.Carrying ? "D-PAD or L-STICK move\nLET GO of " + x + " to drop it\n" + back + " cancel"
                 : Menus.Movable ? x + " remove\nHOLD " + x + " to move it\n" + back + " back"

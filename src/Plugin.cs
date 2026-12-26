@@ -10,7 +10,7 @@ namespace GamepadOverhaul
     [BepInPlugin("ragessler.gamepadoverhaul", "Gamepad Overhaul", Version)]
     public class Plugin : BaseUnityPlugin
     {
-        internal const string Version = "0.9.0";
+        internal const string Version = "0.9.1";
         internal static ManualLogSource Log;
         internal static ConfigEntry<bool> FlightWheel, NozzlesOn, OrdersOn, MapOn, Hints, Closest, LookMark, MenusOn;
         internal static ConfigEntry<float> TextSize, MapSpeed, MapSlow, MapSnap, LookSlow, LookSnap;

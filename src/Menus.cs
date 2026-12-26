@@ -37,7 +37,7 @@ namespace GamepadOverhaul
 
         private static readonly FieldInfo flyF = F(typeof(AircraftSelectionMenu), "flyButton"), donateF = F(typeof(AircraftSelectionMenu), "contributePanel"), donateB = F(typeof(AircraftSelectionMenu), "contributeButton"),
             planesF = F(typeof(AircraftSelectionMenu), "aircraftInventoryMenu"), buyF = F(typeof(AircraftInventoryMenu), "buyButton"), askF = F(typeof(AircraftInventoryMenu), "requestButton"),
-            typeF = F(typeof(AircraftInventoryMenu), "selectedType"), buttonsF = F(typeof(AircraftInventoryMenu), "listAircraftButtons"),
+            typeF = F(typeof(AircraftInventoryMenu), "selectedType"), hangarsF = F(typeof(AircraftSelectionMenu), "noHangarsPanel"), buttonsF = F(typeof(AircraftInventoryMenu), "listAircraftButtons"),
             cargoF = F(typeof(WeaponSelector), "cargoManagerUI"), cargoB = F(typeof(WeaponSelector), "cargoButton"),
             angleF = F(typeof(CameraSelectionState), "orbitalAngle"), heightF = F(typeof(CameraSelectionState), "cameraHeight"), byHandF = F(typeof(CameraSelectionState), "manualViewMode");
         private static FieldInfo F(System.Type t, string name) { return AccessTools.Field(t, name); }
@@ -60,7 +60,7 @@ namespace GamepadOverhaul
             // Whenever the game wants a cursor, but for the map, which has its own controls, and the mission editor.
             bool open = Plugin.MenusOn.Value && Pad.Ready && EventSystem.current != null && (int)CursorManager.GetFlags() != 0 && !DynamicMap.mapMaximized
                 && GameManager.gameState != GameState.Editor && !NuclearOption.MissionEditorScripts.InputFieldChecker.InsideInputField;
-            if (open && (!wasOpen || plane != hangar)) { if (!wasOpen) hand.Start(!Pad.LastUsed); fresh = true; lostAt = -1f; openedAt = Time.unscaledTime; before = null; list = null; path.Clear(); last.Clear(); Rows.Clear(); if (!wasOpen) wish = null; }
+            if (open && (!wasOpen || plane != hangar)) { if (!wasOpen) hand.Start(!Pad.LastUsed); fresh = true; lostAt = -1f; openedAt = Time.unscaledTime; before = null; list = null; path.Clear(); last.Clear(); Rows.Clear(); telling = false; untilTold = null; if (!wasOpen) wish = null; }
             hangar = plane;
             bool was = wasOpen;
             Showing = open;
@@ -85,6 +85,7 @@ namespace GamepadOverhaul
             WatchList();
             ToCargo();
             Follow();
+            if (hangar && !fresh) Tell();
             if (!Keep()) return;
             // A bought aircraft is there a moment later. Then on to arming it, unless the player has gone elsewhere since.
             if (hangar && Time.unscaledTime < boughtUntil && Owned) { boughtUntil = 0f; if (Buying) Light(Arms()); }
@@ -101,7 +102,8 @@ namespace GamepadOverhaul
             if (d.Fires(began && way == 3, way == 3, now)) Go(0, -1);
             if (lb.Fires(Pad.LB.Down, Pad.LB.Held && (InList || InRows), now)) Jump(-1);
             if (rb.Fires(Pad.RB.Down, Pad.RB.Held && (InList || InRows), now)) Jump(1);
-            if (hangar && Pad.Y.Down && !InList) { if (Donating) ToConfirm(); else FlyNow(); }
+            if (hangar && Pad.Y.Down && !InList && telling) { }
+            else if (hangar && Pad.Y.Down && !InList) { if (Donating) ToConfirm(); else FlyNow(); }
             else if (!hangar && Pad.Y.Down && !InList) { GameObject start = Near().FirstOrDefault(g => Words(g).Contains("start mission") && Usable(g)); if (start != null && Reachable((RectTransform)start.transform)) Light(start); }
             if (OnPlane && Pad.Details.Down) { details = !details; Point(lit); }
             if (Pad.Main.Down) Click();
@@ -126,6 +128,25 @@ namespace GamepadOverhaul
 
         // The window to donate is up. Nothing beside it counts then.
         internal static bool Donating { get { return Hangar && menu != null && ((GameObject)donateF.GetValue(menu)).activeInHierarchy; } }
+        // The game says that all hangars are in use. Nothing beside that counts until it is put away, which X and B both do.
+        internal static bool Told { get { return Hangar && Okay != null; } }
+        private static GameObject Okay
+        {
+            get
+            {
+                GameObject box = menu == null ? null : (GameObject)hangarsF.GetValue(menu);
+                Button b = box == null || !box.activeInHierarchy ? null : box.GetComponentInChildren<Button>(false);
+                return b != null && b.IsInteractable() ? b.gameObject : null;
+            }
+        }
+        private static bool telling;
+        private static GameObject untilTold;           // where the frame was before, to go back to
+        private static void Tell()
+        {
+            GameObject ok = Okay;
+            if (ok != null && !telling) { telling = true; untilTold = lit; if (InList) list.Hide(); slider = null; Light(ok); }
+            else if (ok == null && telling) { telling = false; if (untilTold != null && Usable(untilTold)) Light(untilTold); untilTold = null; }
+        }
         private static readonly FieldInfo[] confirms = { F(typeof(ContributeToFaction), "contributeConfirm"), F(typeof(ContributeToFaction), "giveVehicleConfirm"), F(typeof(ContributeToFaction), "giveAirframesConfirm") };
         private static GameObject Fly { get { return ((Button)flyF.GetValue(menu)).gameObject; } }
         private static Vector2 Middle(RectTransform t) { return OnScreen(t, Seen(t).center); }
@@ -162,10 +183,10 @@ namespace GamepadOverhaul
             // Unity keeps a list of all buttons, lists and sliders in use. Things that are clicked without being one of
             // those are looked for in the menus, but not on the map, which has thousands.
             var found = new HashSet<GameObject>();
-            Transform root = hangar ? Donating ? ((GameObject)donateF.GetValue(menu)).transform : menu.GetComponentInParent<Canvas>().rootCanvas.transform : null;
+            Transform root = hangar ? Told ? ((GameObject)hangarsF.GetValue(menu)).transform : Donating ? ((GameObject)donateF.GetValue(menu)).transform : menu.GetComponentInParent<Canvas>().rootCanvas.transform : null;
             foreach (Selectable x in Selectable.allSelectablesArray)
                 if (x != null && Counts(x) && (root == null || x.transform.IsChildOf(root))) found.Add(x.gameObject);
-            if (hangar) Clickable(Donating ? root : menu.transform, found);
+            if (hangar) Clickable(Donating || Told ? root : menu.transform, found);
             else foreach (GraphicRaycaster r in Object.FindObjectsByType<GraphicRaycaster>(FindObjectsSortMode.None))
             {
                 Canvas c = r.GetComponent<Canvas>();
@@ -246,7 +267,7 @@ namespace GamepadOverhaul
             ScrollTo(Lit);
             where = Middle(Lit);
             lostAt = -1f;
-            if (hangar && !InList && !Donating) Rows.Visit(g, where);
+            if (hangar && !InList && !Donating && !telling) Rows.Visit(g, where);
             Point(g);
         }
 
@@ -777,7 +798,7 @@ namespace GamepadOverhaul
                 if (items.Count > 0) Light(items[Mathf.Clamp(items.IndexOf(lit) + way * 8, 0, items.Count - 1)]);
                 return;
             }
-            if (!hangar || CargoOpen || Donating) return; // changing the aircraft now would throw the cargo away
+            if (!hangar || CargoOpen || Donating || telling) return; // changing the aircraft now would throw the cargo away
             if (way > 0) Planes.NextAircraft(); else Planes.PreviousAircraft();
             if (OnPlane && Usable(Plane())) Light(Plane()); // the frame goes along
         }
@@ -862,6 +883,8 @@ namespace GamepadOverhaul
                 else if (GameplayUI.GameIsPaused && NuclearOption.UI.LeaderboardMenu.IsOpen()) SceneSingleton<NuclearOption.UI.LeaderboardMenu>.i.Close(); // as Escape does
                 return;
             }
+            GameObject ok = Okay;
+            if (ok != null) { Light(ok); Click(); return; }
             foreach (WeaponSelector w in menu.GetComponentsInChildren<WeaponSelector>(false))
             {
                 CargoManagerUI cargo = (CargoManagerUI)cargoF.GetValue(w);

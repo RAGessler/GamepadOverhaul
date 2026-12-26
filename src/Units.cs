@@ -45,9 +45,7 @@ namespace GamepadOverhaul
         {
             Vector3 at; Aircraft a = Plane;
             if (a == null || !Position(u, out at)) return "";
-            Vector3 way = at - a.transform.position, nose = a.transform.forward;
-            way.y = nose.y = 0f;
-            return UnitConverter.DistanceReading(Vector3.Distance(at, a.transform.position)) + ", " + Logic.Clock(Vector3.SignedAngle(nose, way, Vector3.up)) + " o'clock";
+            return UnitConverter.DistanceReading(Vector3.Distance(at, a.transform.position));
         }
     }
 }

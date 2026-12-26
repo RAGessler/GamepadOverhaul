@@ -5,14 +5,6 @@ namespace GamepadOverhaul
     // The sums behind the controls. Nothing from the game in here, so the tests can run without it.
     internal static class Logic
     {
-        // Bearing off the nose in degrees, right positive, as a clock hour.
-        public static int Clock(float bearing)
-        {
-            double turn = ((bearing % 360.0) + 360.0) % 360.0;
-            int hour = (int)Math.Floor(turn / 30.0 + 0.5) % 12;
-            return hour == 0 ? 12 : hour;
-        }
-
         // Which slice of a wheel a stick points at, the first one straight up and on clockwise. -1 near the middle.
         public static int Slice(float x, float y, int count, float dead)
         {

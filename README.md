@@ -94,6 +94,8 @@ A frame moves over everything a mouse could click. What is framed counts as poin
 
 The frame moves in rows: airfields, getting the aircraft, the aircraft, weapons and fuel, BACK and FLY. Left and right stay in a row, up and down go to the next one and back to the place you left there. LB / RB take the frame along on the aircraft, and on a weapon it stays among the weapons. After getting an aircraft it goes to the first weapon.
 
+If the game says that all hangars are in use, X or B puts the message away.
+
 With custom cargo chosen, the frame goes on to Manage Cargo. The weapon list is the small arrow to the right of it then.
 
 All other menus work the same way: main menu, pause menu, settings, mission list and pop-ups.
