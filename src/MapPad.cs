@@ -229,16 +229,14 @@ namespace CouchPilot
             return best;
         }
 
-        private static bool Defends(BuildingDefinition b) { return b.buildingType == BuildingType.DEF || b.buildingType == BuildingType.RDR; }
         // Round the enemies, the nearest first. The order holds while stepping.
         private static void Step(int way)
         {
             if (Time.unscaledTime > roundUntil || round.Count == 0)
             {
                 round.Clear();
-                string filter = Filters.Current();
-                bool buildings = filter == "BUILDINGS", defences = filter == Filters.AirDefences;
-                round.AddRange(Icons.Keys.Where(u => Units.Hostile(u) && !(u is Missile) && !(u is PilotDismounted) && (buildings || !(u.definition is BuildingDefinition) || (defences && Defends((BuildingDefinition)u.definition))) && Listed(u)).OrderBy(Units.Metres).ToList());
+                bool buildings = Filters.Current() == "BUILDINGS";
+                round.AddRange(Icons.Keys.Where(u => Units.Hostile(u) && !(u is Missile) && !(u is PilotDismounted) && (buildings || !(u.definition is BuildingDefinition)) && Listed(u)).OrderBy(Units.Metres).ToList());
                 at = held == null ? -1 : round.IndexOf(held);
                 if (at < 0 && way < 0) at = 0;
             }

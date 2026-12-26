@@ -50,7 +50,7 @@ namespace CouchPilot
             LetGo(false);
             slider = null;
             Point(null);
-            Active = false; Lit = null; lit = null; list = null; before = null; boughtUntil = 0f;
+            Active = false; Lit = null; lit = null; list = null; before = null; pressed = null; boughtUntil = 0f;
             if (GameManager.eventSystem != null) GameManager.eventSystem.sendNavigationEvents = PlayerSettings.controllerMenuNavigation;
         }
 
@@ -645,6 +645,7 @@ namespace CouchPilot
             // If this opens something, the frame goes into it. In the aircraft menu only these two do.
             bool opens = !hangar || lit == ((Button)donateB.GetValue(menu)).gameObject || menu.GetComponentsInChildren<WeaponSelector>(false).Any(w => ((Button)cargoB.GetValue(w)).gameObject == lit);
             before = opens && !InList ? new HashSet<GameObject>(Near()) : null;
+            pressed = before != null && !hangar && WayOut(lit, before.ToList()) == 0 ? before : null;
             clicked = lit; clickedName = Words(lit); clickedAtSpot = where; clickedAmong = lit.transform.parent; count = -1;
             if (hangar && Buying) boughtUntil = Time.unscaledTime + 3f;
             PointerEventData e = new PointerEventData(EventSystem.current) { button = PointerEventData.InputButton.Left, position = where, pressPosition = where, clickCount = 1, pointerEnter = lit, pointerPress = lit };
@@ -697,6 +698,7 @@ namespace CouchPilot
         private static GameObject wish;
         private static bool inControls;          // pressed on the controls screen
         private static HashSet<GameObject> before;
+        private static HashSet<GameObject> pressed; // the same, kept for a page that takes long to load
         private static GameObject clicked;       // what may be opening something
         private static string clickedName;
         private static Vector2 clickedAtSpot;
@@ -720,6 +722,8 @@ namespace CouchPilot
         private static void Forget() { path.RemoveAll(w => !w.Inside.Any(Usable)); }
         private static void Follow()
         {
+            // The encyclopedia is a scene of its own. The old menu stays until that is loaded, and then all of it goes at once.
+            if (before == null && pressed != null && clickedName != null && !InList && !pressed.Any(g => g != null)) { before = pressed; pressed = null; clickedAt = Time.unscaledTime; count = -1; }
             if (before == null || InList || Time.unscaledTime < clickedAt + 0.15f) return;
             List<GameObject> now = Near().Where(g => !before.Contains(g) && !g.name.StartsWith("Tag ")).ToList(); // nor are labels to filter a list by
             if (now.Count != count) { count = now.Count; countAt = Time.unscaledTime; }
@@ -735,6 +739,7 @@ namespace CouchPilot
             }
             else if (now.Count > 1)
             {
+                pressed = null;
                 Forget();
                 int same = path.FindIndex(w => w.Among != null && w.Among == clickedAmong); // another page of the same set takes the place of the last
                 if (same >= 0) path.RemoveRange(same, path.Count - same);

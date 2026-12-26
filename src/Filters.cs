@@ -21,13 +21,13 @@ namespace CouchPilot
             bool all = name == Everything;
             Type want = name == "AIRCRAFT" ? typeof(AircraftDefinition) : name == "SHIPS" ? typeof(ShipDefinition) : name == "BUILDINGS" ? typeof(BuildingDefinition) : typeof(VehicleDefinition);
             foreach (TargetListSelector_ToggleButton b in t.toggleFactionItems) p.On[b] = all || !b.sameFaction;
-            foreach (TargetListSelector_ToggleButton b in t.toggleUnitTypesItems) p.On[b] = all || b.listUnitTypes.Any(d => d != null && (d.GetType() == want || (name == AirDefences && d is BuildingDefinition)));
+            foreach (TargetListSelector_ToggleButton b in t.toggleUnitTypesItems) p.On[b] = all || b.listUnitTypes.Any(d => d != null && d.GetType() == want);
             foreach (TargetListSelector_ToggleButton b in t.toggleVehicleTypesItems)
                 p.On[b] = name != AirDefences || b.listDefinitions.OfType<VehicleDefinition>().Any(d => AirDefence(d.vehicleType));
             return p;
         }
-        // To the game, SAM and gun emplacements and radar stations are buildings and the Hexhound SAM is a UGV. Its buttons
-        // take all of those or none, so the other buildings and UGVs come along.
+        // The Hexhound SAM is a UGV to the game, and its button takes all of those or none, so the other UGVs come along.
+        // Emplacements and radar stations are buildings. Those stay out: every hangar would come with them.
         private static bool AirDefence(VehicleType v) { return v == VehicleType.UGV || v == VehicleType.AAA || v == VehicleType.IR_SAM || v == VehicleType.R_SAM || v == VehicleType.RDR; }
 
         // The same question the game asks of its buttons, asked of a set that is not in force yet.

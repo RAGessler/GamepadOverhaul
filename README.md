@@ -1,6 +1,6 @@
 # Couch Pilot
 
-Pick targets in Nuclear Option with a gamepad, without reaching for the mouse. Version 0.8.6, not released.
+Pick targets in Nuclear Option with a gamepad, without reaching for the mouse. Version 0.8.7, not released.
 
 | Button | Flying | Big map | Panels beside the map |
 |---|---|---|---|
@@ -21,7 +21,7 @@ Stick and countermeasures keep working with the map open. The trigger does not: 
 - Clockwise from the top: All, Air defence, Vehicles, Aircraft, Buildings, Ships. All but the first are enemies only. It is meant for a quick change in flight; anything finer is set with the game's own filter buttons beside the map.
 - A tap on D-pad left in flight goes from the filter to All and back to the last filter, also to one set beside the map. Going to All drops no target, going back drops what the filter hides. If the game has something of its own on that button, the tap is the game's.
 - Filters press the game's own filter buttons. They decide what can be targeted, on the map and in the cockpit view, and the game drops targets a filter hides. Which symbols the HUD draws is up to the game's HUD mode, not to these filters.
-- The wheel only presses those buttons, so a filter does the same as with a mouse. "Air defence" is the game's AAA, IR SAM, R SAM, RDR, UGV and BLD: to the game, fixed SAMs, guns and radar stations are buildings and the Hexhound SAM is a UGV. All other buildings and UGVs come along, because those buttons take all or none. Stepping from unit to unit on the map skips the buildings that defend nothing. Right stick click on the map steps into the panels, where every single filter can be switched.
+- The wheel only presses those buttons, so a filter does the same as with a mouse. "Air defence" is the game's AAA, IR SAM, R SAM, RDR and UGV. The Hexhound SAM is a UGV to the game, and the other UGVs come along, because that button takes all or none. A SAM, gun or radar station in a fixed position is a building to the game and needs its BLD button. Right stick click on the map steps into the panels, where every single filter can be switched.
 - Without an aircraft, the map picks airfields: D-pad left/right steps through them, X selects one, X again opens the aircraft menu.
 - In the cockpit view the look slows down near a unit, and the target button takes the one nearest to the middle of the view. Only on a gamepad.
 - Menus and pop-ups always have a button selected, never one that quits, restarts or sells if there is another.
