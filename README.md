@@ -22,7 +22,7 @@ It stands in for the mouse and keyboard and presses the game's own buttons. It a
 
 ## Good to know
 
-- Made for an **Xbox pad**. Other pads may work if the game knows them, but the hints show Xbox names. Not tested.
+- Made for an **Xbox pad**. Other pads may work if the game knows them, and the hints then show the game's own pictures of their buttons. Not tested.
 - **Multiplayer has not been tested.** Moving the mouse always gives the controls back to the mouse.
 - The mission editor is left to the mouse, and text boxes need a keyboard.
 
@@ -115,7 +115,7 @@ Buttons are set in the game. Everything else: `BepInEx/config/ragessler.gamepado
 | `HighlightTheClosest` | true | Light up the icon of the unit you would target |
 | `TakeTheClosest` | true | Target what you look at. Off: the game's own choice |
 | `FilterWheel`, `NozzlesOnRightStick` | true | The filter wheel in flight, and nozzles on the right stick |
-| `ShowButtonHints` | true | What the buttons do, under the map |
+| `ShowButtonHints` | true | What the buttons do, on the map and in the menus |
 | `TextSize` | 1 | Size of the mod's text |
 
 ## Build

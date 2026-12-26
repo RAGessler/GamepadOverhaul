@@ -10,7 +10,7 @@ namespace GamepadOverhaul
     [BepInPlugin("ragessler.gamepadoverhaul", "Gamepad Overhaul", Version)]
     public class Plugin : BaseUnityPlugin
     {
-        internal const string Version = "0.9.1";
+        internal const string Version = "0.10.0";
         internal static ManualLogSource Log;
         internal static ConfigEntry<bool> FlightWheel, NozzlesOn, OrdersOn, MapOn, Hints, Closest, LookMark, MenusOn;
         internal static ConfigEntry<float> TextSize, MapSpeed, MapSlow, MapSnap, LookSlow, LookSnap;
@@ -30,7 +30,7 @@ namespace GamepadOverhaul
             LookMark = Config.Bind("Cockpit view", "HighlightTheClosest", true, "On a gamepad the icon of the unit the target button would take is brighter and a little larger.");
             Closest = Config.Bind("Cockpit view", "TakeTheClosest", true, "On a gamepad the target button takes the unit nearest to the middle of the view. Off: the game's own choice, which also weighs distance and value.");
             MenusOn = Config.Bind("Menus", "GamepadMenus", true, "A frame that moves over everything a mouse could click, in all menus but the mission editor.");
-            Hints = Config.Bind("Map", "ShowButtonHints", true, "Show what the buttons do under the map.");
+            Hints = Config.Bind("Map", "ShowButtonHints", true, "Show what the buttons do, on the map and in the menus.");
             TextSize = Config.Bind("Display", "TextSize", 1f, new ConfigDescription("Size of this mod's text. Turn it up for a TV.", new AcceptableValueRange<float>(0.6f, 2.5f)));
 
             Harmony h = new Harmony("ragessler.gamepadoverhaul");
