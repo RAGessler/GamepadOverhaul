@@ -104,7 +104,7 @@ namespace GamepadOverhaul
             if (rb.Fires(Pad.RB.Down, Pad.RB.Held && (InList || InRows), now)) Jump(1);
             if (hangar && Pad.Y.Down && !InList && telling) { }
             else if (hangar && Pad.Y.Down && !InList) { if (Donating) ToConfirm(); else FlyNow(); }
-            else if (!hangar && Pad.Y.Down && !InList) { GameObject start = Near().FirstOrDefault(g => Words(g).Contains("start mission") && Usable(g)); if (start != null && Reachable((RectTransform)start.transform)) Light(start); }
+            else if (!hangar && Pad.Y.Down && !InList) { GameObject start = Near().FirstOrDefault(g => Starts(g) && Usable(g)); if (start != null && Reachable((RectTransform)start.transform)) Light(start); }
             if (OnPlane && Pad.Details.Down) { details = !details; Point(lit); }
             if (Pad.Main.Down) Click();
             else if (Pad.B.Down) Back();
@@ -271,6 +271,47 @@ namespace GamepadOverhaul
             Point(g);
         }
 
+        // ---- what the buttons do now, for the hints ----
+
+        internal static float PressedAt { get { return clickedAt; } }
+        private static bool canLeave, canStart;        // looked up now and then: going through all buttons takes time
+        private static float lookAt;
+        private static GameObject lookedFor;
+        internal static List<Hint> Hints()
+        {
+            var h = new List<Hint>();
+            if (Controls.Asking) return h;
+            if (Told) { h.Add(new Hint("Close", Pad.Main, Pad.B)); return h; }
+            if (Sliding) { h.Add(new Hint("Fine", Pad.Left, Pad.Right)); h.Add(new Hint("Coarse", Pad.LB, Pad.RB)); h.Add(new Hint("Done", Pad.Main)); h.Add(new Hint("Undo", Pad.B)); return h; }
+            if (InList) { h.Add(new Hint("Choose", Pad.Main)); h.Add(new Hint("Close", Pad.B)); if (Items().Count > 8) h.Add(new Hint("Jump", Pad.LB, Pad.RB)); return h; }
+            if (Carrying) { h.Add(new Hint("Move", Pad.CrossPicture, "D-PAD")); h.Add(new Hint("Drop", Pad.Main).Held("Let go")); h.Add(new Hint("Cancel", Pad.B)); return h; }
+            if (Movable) { h.Add(new Hint("Remove", Pad.Main)); h.Add(new Hint("Move", Pad.Main).Held()); h.Add(new Hint("Back", Pad.B)); return h; }
+            h.Add(new Hint(OnSlider ? "Adjust" : "Select", Pad.Main));
+            if (Hangar)
+            {
+                h.Add(new Hint("Back", Pad.B));
+                if (Donating) { h.Add(new Hint("To Confirm", Pad.Y)); return h; }
+                h.Add(new Hint(InRows ? "Jump" : "Aircraft", Pad.LB, Pad.RB));
+                h.Add(new Hint("Turn", Pad.StickPicture, "R-STICK"));
+                if (OnPlane) h.Add(new Hint("Details", Pad.Details));
+                int f = Flight;
+                if (f != 0) h.Add(new Hint(f == 1 ? "Fly now" : "Get this aircraft", Pad.Y));
+                return h;
+            }
+            if (lookedFor != lit || Time.unscaledTime > lookAt)
+            {
+                lookedFor = lit; lookAt = Time.unscaledTime + 0.5f;
+                List<GameObject> all = Near();
+                canLeave = path.Count > 0 || Controls.ScreenOpen || all.Any(g => WayOut(g, all) > 0 && !SameKinds(g, all) && Reachable((RectTransform)g.transform));
+                canStart = all.Any(g => Starts(g) && Usable(g) && Reachable((RectTransform)g.transform));
+            }
+            if (canLeave) h.Add(new Hint("Back", Pad.B));
+            else if (GameplayUI.GameIsPaused && NuclearOption.UI.LeaderboardMenu.IsOpen()) h.Add(new Hint("Resume", Pad.B));
+            if (canStart) h.Add(new Hint("Start mission", Pad.Y));
+            if (InRows) h.Add(new Hint("Jump", Pad.LB, Pad.RB));
+            return h;
+        }
+
         // Where the frame was last in each column, to come back to.
         private static readonly Dictionary<Transform, GameObject> last = new Dictionary<Transform, GameObject>();
         private static bool details;
@@ -415,10 +456,12 @@ namespace GamepadOverhaul
         // Where to start in a menu or pop-up: furthest up, then furthest left, but not on something that cannot be undone. With a mission picked, on starting it.
         private static GameObject Choose(IEnumerable<GameObject> from)
         {
-            return from.OrderBy(g => Controls.IsCell(g) ? 0 : 1).ThenBy(g => Words(g).Contains("start mission") ? 0 : Final(g) ? 2 : 1).ThenByDescending(g => Mathf.Round(Middle((RectTransform)g.transform).y / 20f)).ThenBy(g => Middle((RectTransform)g.transform).x).FirstOrDefault();
+            return from.OrderBy(g => Controls.IsCell(g) ? 0 : 1).ThenBy(g => Starts(g) ? 0 : Final(g) ? 2 : 1).ThenByDescending(g => Mathf.Round(Middle((RectTransform)g.transform).y / 20f)).ThenBy(g => Middle((RectTransform)g.transform).x).FirstOrDefault();
         }
         private static readonly string[] final = { "leave", "end game", "sell", "quit", "exit", "restart", "confirm", "kick", "delete", "remove", "reset", "clear", "yes" };
         private static bool Final(GameObject g) { string w = Words(g); return final.Any(w.Contains); }
+        // Not "restart mission", which would throw away the one under way.
+        private static bool Starts(GameObject g) { string w = Words(g); return w.Contains("start mission") && !w.Contains("restart"); }
         private static string Words(GameObject g)
         {
             TMP_Text t = g.GetComponentInChildren<TMP_Text>();
@@ -448,7 +491,7 @@ namespace GamepadOverhaul
             Vector2 mine = Size(Lit);
             bool rows = !hangar && y != 0 && Scrolls(lit);
             // With a mission picked, what is to the right of it is starting it, and the way back leads to it.
-            GameObject go = hangar || x == 0 ? null : x > 0 && Kind(lit) == "MissionSelectItem" ? Near().FirstOrDefault(g => Words(g).Contains("start mission"))
+            GameObject go = hangar || x == 0 ? null : x > 0 && Kind(lit) == "MissionSelectItem" ? Near().FirstOrDefault(g => Starts(g))
                 : x < 0 && Words(lit).Contains("customize mission") ? Near().FirstOrDefault(g => Kind(g) == "MissionSelectItem" && Picked(g)) : null;
             if (go != null && Reachable((RectTransform)go.transform)) { Light(go); return; }
             var costs = new List<KeyValuePair<float, GameObject>>();
@@ -710,7 +753,7 @@ namespace GamepadOverhaul
         private static readonly string[] asks = { "cancel", "close", "confirm", "okay" };
         private static bool Beside(List<GameObject> now)
         {
-            if (hangar || now.Any(g => !Words(g).Contains("start mission") && asks.Any(Words(g).Contains))) return false;
+            if (hangar || now.Any(g => !Starts(g) && asks.Any(Words(g).Contains))) return false;
             return clicked != null && (Usable(clicked) || Picked(clicked)) ? Reachable((RectTransform)clicked.transform) : Twin() != null;
         }
 

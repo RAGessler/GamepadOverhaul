@@ -12,6 +12,20 @@ namespace GamepadOverhaul
         // Clockwise from the top. The two that are needed in a hurry are straight up and straight down.
         internal static readonly string[] Names = { Everything, AirDefences, "VEHICLES", "AIRCRAFT", "BUILDINGS", "SHIPS" };
 
+        // The game's own picture for it, from its panels beside the map. Null where it has none.
+        internal static Sprite Icon(string name)
+        {
+            TargetListSelector t = SceneSingleton<TargetListSelector>.i;
+            if (name == AirDefences)
+            {
+                TargetListSelector_ToggleButton b = t == null ? null : t.toggleVehicleTypesItems.FirstOrDefault(x => x.listDefinitions.OfType<VehicleDefinition>().Any(d => d.vehicleType == VehicleType.R_SAM));
+                return b == null ? null : b.GetComponentsInChildren<UnityEngine.UI.Image>(true).Select(i => i.sprite).FirstOrDefault(s => s != null && s.name.StartsWith("hudIcon"));
+            }
+            string picture = name == "VEHICLES" ? "tankIcon" : name == "AIRCRAFT" ? "aircraftIcon" : name == "BUILDINGS" ? "buildingIcon" : name == "SHIPS" ? "shipIcon" : null;
+            HUDOptions hud = SceneSingleton<HUDOptions>.i;
+            return picture == null || hud == null ? null : hud.GetComponentsInChildren<UnityEngine.UI.Image>(true).Select(i => i.sprite).FirstOrDefault(s => s != null && s.name == picture);
+        }
+
         private sealed class Plan { internal readonly Dictionary<TargetListSelector_ToggleButton, bool> On = new Dictionary<TargetListSelector_ToggleButton, bool>(); }
 
         private static Plan Make(string name)

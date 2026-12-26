@@ -122,6 +122,7 @@ namespace GamepadOverhaul
         internal static void Bindings()
         {
             Stale = false;
+            pictures.Clear();
             uses.Clear();
             foreach (Key k in All) k.At.Clear();
             foreach (ControllerMap map in ReInput.players.GetPlayer(0).controllers.maps.GetAllMaps(ControllerType.Joystick))
@@ -145,6 +146,20 @@ namespace GamepadOverhaul
                 if (id >= 0) k.At.Add(id);
             }
             WheelShares = Wheel.At.Any(e => uses[e].Any(a => a != Controls.Wheel && !Controls.Ours(a)));
+        }
+        // The game's own picture of a button, the ones its controls screen shows. Null if it has none for this pad.
+        private static readonly Dictionary<int, Sprite> pictures = new Dictionary<int, Sprite>();
+        internal static Sprite Picture(Key k) { return k.At.Count == 0 ? null : Picture(k.At[0]); }
+        internal static Sprite StickPicture { get { return Picture(Find("Right Stick", stickX)); } }
+        internal static Sprite CrossPicture { get { return Picture(Find("D-Pad", -1)); } }
+        private static int Find(string name, int otherwise) { int id = Stick == null ? -1 : Find(Stick, name); return id < 0 ? otherwise : id; }
+        private static Sprite Picture(int id)
+        {
+            Sprite s;
+            if (Stick == null || id < 0) return null;
+            if (pictures.TryGetValue(id, out s) && s != null) return s;
+            ControllerElementIdentifier e = Stick.GetElementIdentifierById(id);
+            return pictures[id] = e == null ? null : e.GetGlyph(AxisRange.Full) as Sprite;
         }
         // What to call it on the screen.
         internal static string Label(Key k)
