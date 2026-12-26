@@ -13,7 +13,7 @@ namespace GamepadOverhaul
     {
         private static GameObject root;
         private static TextMeshProUGUI filter, under, middle, small;
-        private static HintBar mapHints, wheelHints, menuHints, hangarHints;
+        private static HintBar mapHints, menuHints, hangarHints;
         private static RectTransform cross, box, light;
         private static readonly List<Image> slices = new List<Image>();
         private static readonly List<Graphic> icons = new List<Graphic>();
@@ -52,7 +52,6 @@ namespace GamepadOverhaul
 
             filter = Text(root.transform, 30f, new Vector2(0.5f, 0.76f));
             mapHints = new HintBar("Map hints", new Vector2(0.5f, 0f), new Vector2(0f, 12f), false);
-            wheelHints = new HintBar("Wheel hints", new Vector2(0.5f, 1f), Vector2.zero, true);
             menuHints = new HintBar("Menu hints", new Vector2(1f, 0f), new Vector2(-12f, 10f), true);
             hangarHints = new HintBar("Aircraft hints", new Vector2(0f, 1f), new Vector2(20f, -172f), true); // below the game's messages
 
@@ -265,7 +264,6 @@ namespace GamepadOverhaul
             menuHints.Show(Menus.Hangar ? null : menu, false, white);
             hangarHints.Show(Menus.Hangar ? menu : null, true, white);
             mapHints.Show(hintsOn && MapPad.Active && !Menus.Active ? OnMap(mode) : null, false, calm);
-            wheelHints.Show(hintsOn && FilterWheel.Flying ? new List<Hint> { new Hint("Set", Pad.Filter).Held("Let go"), new Hint("Cancel", Pad.Cancel) } : null, false, white);
 
             // The game frames its own targets, with their figures. No second frame on top of that.
             bool target = MapPad.Under != null && SceneSingleton<CombatHUD>.i.IsTargetSelected(MapPad.Under.unit);
@@ -305,8 +303,6 @@ namespace GamepadOverhaul
             if (!open) return;
             RectTransform w = (RectTransform)wheel.transform;
             if (map) w.position = MapPad.Centre; else w.anchoredPosition = new Vector2(652f, 3f);
-            wheelHints.Place.anchorMin = wheelHints.Place.anchorMax = new Vector2(0.5f, 0.5f);
-            wheelHints.Place.anchoredPosition = new Vector2(652f, 3f - (Ring / 2f + 14f) * w.localScale.x);
             string set = Filters.Current() ?? Filters.Everything;
             for (int i = 0; i < slices.Count; i++)
             {
@@ -324,7 +320,7 @@ namespace GamepadOverhaul
             var h = new List<Hint>();
             Sprite cross = Pad.CrossPicture;
             if (mode == MapPad.State.Panels) { h.Add(new Hint("Move", cross, "D-PAD")); h.Add(new Hint("Press", Pad.Main)); h.Add(new Hint("Only this one", Pad.Main).Held()); h.Add(new Hint("Back", Pad.B)); return h; }
-            if (mode == MapPad.State.Wheel) { h.Add(new Hint("Choose", Pad.StickPicture, "R-STICK")); h.Add(new Hint("Set", Pad.MapFilter).Held("Let go")); return h; }
+            if (mode == MapPad.State.Wheel) return h; // it works as the game's own wheels do, which explain nothing either
             bool orders = !MapPad.Choosing && MapPad.Commands;
             h.Add(new Hint(MapPad.Choosing ? (MapPad.Chosen(MapPad.Field) ? "Choose aircraft" : "Select airfield") : orders ? "Select" : "Target", Pad.Main));
             if (orders) { h.Add(new Hint("Send here", Pad.Second)); h.Add(new Hint("Halt / go on", Pad.Second).Held()); }
