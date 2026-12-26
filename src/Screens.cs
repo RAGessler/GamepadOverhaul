@@ -258,6 +258,10 @@ namespace GamepadOverhaul
 
             bool hintsOn = Plugin.Hints.Value;
             List<Hint> menu = hintsOn && Menus.Active ? Menus.Hints() : null;
+            // At the bottom right, but the list of the controls screen goes down to there, so at the top.
+            RectTransform corner = menuHints.Place;
+            corner.anchorMin = corner.anchorMax = corner.pivot = new Vector2(1f, Controls.ScreenOpen ? 1f : 0f);
+            corner.anchoredPosition = new Vector2(-12f, Controls.ScreenOpen ? -12f : 10f);
             menuHints.Show(Menus.Hangar ? null : menu, false, white);
             hangarHints.Show(Menus.Hangar ? menu : null, true, white);
             mapHints.Show(hintsOn && MapPad.Active && !Menus.Active ? OnMap(mode) : null, false, calm);
