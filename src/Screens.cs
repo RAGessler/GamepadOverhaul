@@ -12,7 +12,7 @@ namespace CouchPilot
     {
         private static GameObject root;
         private static TextMeshProUGUI filter, under, hints, middle, side;
-        private static RectTransform cross, box, light;
+        private static RectTransform cross, box, aim, light;
         private static readonly List<Image> slices = new List<Image>();
         private static readonly List<TextMeshProUGUI> words = new List<TextMeshProUGUI>();
         private static GameObject wheel, middleBack;
@@ -65,6 +65,11 @@ namespace CouchPilot
             under.alignment = TextAlignmentOptions.Right;
             under.rectTransform.pivot = new Vector2(1f, 0.5f);
             under.rectTransform.anchoredPosition = new Vector2(-26f, 0f);
+            aim = Holder("Looked at");
+            frame = Picture(aim, new Color(1f, 1f, 1f, 0.85f));
+            frame.sprite = Frame(); frame.type = Image.Type.Sliced; frame.rectTransform.sizeDelta = new Vector2(38f, 38f);
+            Canvas.preWillRenderCanvases -= Aim;
+            Canvas.preWillRenderCanvases += Aim;
             light = Holder("Highlight");
             lightOrder = light.gameObject.AddComponent<Canvas>();
             edge = Picture(light, Color.white);
@@ -143,6 +148,16 @@ namespace CouchPilot
             if (!on) return;
             if (t.text != s) t.text = s;
             t.color = c;
+        }
+
+        // As late as can be: the view and the unit have both moved by then, and the frame must not trail behind.
+        private static void Aim()
+        {
+            if (root == null || !root.activeSelf) return;
+            Vector2 at;
+            bool on = CockpitAim.Marked(out at);
+            if (aim.gameObject.activeSelf != on) aim.gameObject.SetActive(on);
+            if (on) aim.position = at;
         }
 
         internal static void Draw()
