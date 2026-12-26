@@ -1,6 +1,6 @@
 using System;
 
-namespace CouchPilot
+namespace GamepadOverhaul
 {
     // The sums behind the controls. Nothing from the game in here, so the tests can run without it.
     internal static class Logic

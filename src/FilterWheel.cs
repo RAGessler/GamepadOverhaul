@@ -1,6 +1,6 @@
 using UnityEngine;
 
-namespace CouchPilot
+namespace GamepadOverhaul
 {
     // The wheel of filters, there while a button is held, the same one on the map and in flight: D-pad left, if the
     // player has not changed it. In flight a tap goes from the filter to everything and back, unless the player has given

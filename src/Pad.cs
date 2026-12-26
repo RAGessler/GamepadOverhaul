@@ -6,7 +6,7 @@ using HarmonyLib;
 using Rewired;
 using UnityEngine;
 
-namespace CouchPilot
+namespace GamepadOverhaul
 {
     // The controller itself, read button by button whatever the game has bound to it.
     internal static class Pad

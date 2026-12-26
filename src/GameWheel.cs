@@ -1,6 +1,6 @@
 using UnityEngine;
 
-namespace CouchPilot
+namespace GamepadOverhaul
 {
     // The game's own wheel menu, where it shares a button with something that acts at once, such as the next
     // countermeasure on D-pad up: a tap does the one, holding it opens the other.

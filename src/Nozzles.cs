@@ -1,6 +1,6 @@
 using UnityEngine;
 
-namespace CouchPilot
+namespace GamepadOverhaul
 {
     // Nozzles, ducts and wings that turn. The game sets them with the throttle while its "Axis Modifier" is held, which
     // is on D-pad down unless the player has the gear there. Here the right stick is that button while it is held in, so the left thumb goes on

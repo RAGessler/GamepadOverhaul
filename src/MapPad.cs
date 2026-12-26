@@ -7,7 +7,7 @@ using HarmonyLib;
 using Rewired;
 using UnityEngine;
 
-namespace CouchPilot
+namespace GamepadOverhaul
 {
     // The big map on a gamepad: a crosshair in the middle and the map moving under it.
     internal static class MapPad

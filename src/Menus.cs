@@ -8,7 +8,7 @@ using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
-namespace CouchPilot
+namespace GamepadOverhaul
 {
     // The game's menus on a gamepad. A frame moves over everything a mouse could click. What is framed counts as pointed
     // at, so it looks as it does under a mouse and the game shows the same details. The game's own way, "selected", has

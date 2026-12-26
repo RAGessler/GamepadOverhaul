@@ -5,7 +5,7 @@ using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
-namespace CouchPilot
+namespace GamepadOverhaul
 {
     // Everything this mod draws, on a canvas of its own above the game's.
     internal static class Screens
@@ -34,7 +34,7 @@ namespace CouchPilot
             if (font == null) return false;
             withHud = like != null;
             scale = Plugin.TextSize.Value;
-            root = new GameObject("CouchPilotCanvas", typeof(RectTransform));
+            root = new GameObject("GamepadOverhaulCanvas", typeof(RectTransform));
             Object.DontDestroyOnLoad(root);
             Canvas c = root.AddComponent<Canvas>();
             c.renderMode = RenderMode.ScreenSpaceOverlay;

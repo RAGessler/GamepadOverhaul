@@ -9,14 +9,14 @@ using Rewired.Data;
 using Rewired.Data.Mapping;
 using Rewired.UI.ControlMapper;
 
-namespace CouchPilot
+namespace GamepadOverhaul
 {
     // This mod's buttons in the game's own controls screen, under a heading of their own, set and saved like all others.
     // Without the mod the game does not know these entries and passes over them.
     internal static class Controls
     {
         internal const string Wheel = "Radial Menu";
-        private const string Mark = "CouchPilot ";
+        private const string Mark = "GamepadOverhaul ";
         // Far above the game's own numbers, and never to change: they are what is saved with the player's controls.
         private const int First = 7310, Heading = 731;
 
@@ -62,7 +62,7 @@ namespace CouchPilot
             data.AddActionCategory();
             Set(data, "actionCategoryIdCounter", next);
             InputCategory heading = data.GetActionCategoryById(Heading);
-            Set(heading, "_name", Mark.Trim()); Set(heading, "_descriptiveName", "Couch Pilot"); Set(heading, "_userAssignable", true);
+            Set(heading, "_name", Mark.Trim()); Set(heading, "_descriptiveName", "Gamepad Overhaul"); Set(heading, "_userAssignable", true);
 
             next = Get<int>(data, "actionIdCounter");
             foreach (Entry e in Entries)

@@ -1,4 +1,4 @@
-# Runs the tests and builds dist\CouchPilot.dll against your own copy of the game. Needs Nuclear Option with BepInEx 5.
+# Runs the tests and builds dist\GamepadOverhaul.dll against your own copy of the game. Needs Nuclear Option with BepInEx 5.
 param([string]$Game = "${env:ProgramFiles(x86)}\Steam\steamapps\common\Nuclear Option")
 $ErrorActionPreference = "Stop"
 $managed = "$Game\NuclearOption_Data\Managed"
@@ -11,6 +11,6 @@ if ($LASTEXITCODE) { throw "Tests failed" }
 $refs = @('mscorlib', 'netstandard', 'System', 'System.Core', 'UnityEngine', 'UnityEngine.CoreModule', 'UnityEngine.UI', 'UnityEngine.UIModule',
     'UnityEngine.InputLegacyModule', 'UnityEngine.TextRenderingModule', 'Unity.TextMeshPro', 'Assembly-CSharp', 'Assembly-CSharp-firstpass', 'Mirage', 'Rewired_Core' |
     ForEach-Object { "$managed\$_.dll" }) + "$Game\BepInEx\core\BepInEx.dll", "$Game\BepInEx\core\0Harmony.dll"
-& $csc /nologo /noconfig /nostdlib+ /target:library /optimize+ /nowarn:1701,1702 "/out:$PSScriptRoot\dist\CouchPilot.dll" ($refs | ForEach-Object { "/reference:$_" }) "$PSScriptRoot\src\*.cs"
+& $csc /nologo /noconfig /nostdlib+ /target:library /optimize+ /nowarn:1701,1702 "/out:$PSScriptRoot\dist\GamepadOverhaul.dll" ($refs | ForEach-Object { "/reference:$_" }) "$PSScriptRoot\src\*.cs"
 if ($LASTEXITCODE) { throw "Build failed" }
-"built dist\CouchPilot.dll"
+"built dist\GamepadOverhaul.dll"

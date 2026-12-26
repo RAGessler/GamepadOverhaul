@@ -5,12 +5,12 @@ using BepInEx.Logging;
 using HarmonyLib;
 using UnityEngine;
 
-namespace CouchPilot
+namespace GamepadOverhaul
 {
-    [BepInPlugin("ragessler.couchpilot", "Couch Pilot", Version)]
+    [BepInPlugin("ragessler.gamepadoverhaul", "Gamepad Overhaul", Version)]
     public class Plugin : BaseUnityPlugin
     {
-        internal const string Version = "0.8.9";
+        internal const string Version = "0.9.0";
         internal static ManualLogSource Log;
         internal static ConfigEntry<bool> FlightWheel, NozzlesOn, OrdersOn, MapOn, Hints, Closest, LookMark, MenusOn;
         internal static ConfigEntry<float> TextSize, MapSpeed, MapSlow, MapSnap, LookSlow, LookSnap;
@@ -23,7 +23,7 @@ namespace CouchPilot
             MapSlow = Config.Bind("Map", "SlowOverUnits", 0.6f, new ConfigDescription("How much the map slows down when a unit is near the crosshair. 0 is off.", new AcceptableValueRange<float>(0f, 1f)));
             MapSnap = Config.Bind("Map", "SnapToUnits", 0.7f, new ConfigDescription("How strongly the crosshair is drawn to a unit once the stick is let go. 0 is off.", new AcceptableValueRange<float>(0f, 1.5f)));
             FlightWheel = Config.Bind("Cockpit view", "FilterWheel", true, "Hold D-pad left in flight for the filter wheel, as on the map.");
-            NozzlesOn = Config.Bind("Cockpit view", "NozzlesOnRightStick", true, "Aircraft with nozzles or wings that turn: hold the right stick in, and the throttle buttons turn them. The buttons themselves are set in the game, under Settings, Controls, Couch Pilot.");
+            NozzlesOn = Config.Bind("Cockpit view", "NozzlesOnRightStick", true, "Aircraft with nozzles or wings that turn: hold the right stick in, and the throttle buttons turn them. The buttons themselves are set in the game, under Settings, Controls, Gamepad Overhaul.");
             OrdersOn = Config.Bind("Map", "Orders", true, "With units of your own side selected, a button sends them to the crosshair, as a right click does, and halts them when held.");
             LookSlow = Config.Bind("Cockpit view", "SlowOverUnits", 0.6f, new ConfigDescription("How much the right stick slows down when a unit is near the middle of the view. 0 is off.", new AcceptableValueRange<float>(0f, 1f)));
             LookSnap = Config.Bind("Cockpit view", "SnapToUnits", 0.7f, new ConfigDescription("How far from a unit the view still settles on it once the right stick is let go. 0 is off.", new AcceptableValueRange<float>(0f, 1f)));
@@ -33,14 +33,14 @@ namespace CouchPilot
             Hints = Config.Bind("Map", "ShowButtonHints", true, "Show what the buttons do under the map.");
             TextSize = Config.Bind("Display", "TextSize", 1f, new ConfigDescription("Size of this mod's text. Turn it up for a TV.", new AcceptableValueRange<float>(0.6f, 2.5f)));
 
-            Harmony h = new Harmony("ragessler.couchpilot");
+            Harmony h = new Harmony("ragessler.gamepadoverhaul");
             h.PatchAll(typeof(Plugin).Assembly);
             Pad.Patch(h);
-            GameObject go = new GameObject("CouchPilot");
+            GameObject go = new GameObject("GamepadOverhaul");
             go.hideFlags = HideFlags.HideAndDontSave;
             DontDestroyOnLoad(go);
             go.AddComponent<Runner>();
-            Log.LogInfo("Couch Pilot " + Version);
+            Log.LogInfo("Gamepad Overhaul " + Version);
         }
     }
 

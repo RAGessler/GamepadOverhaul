@@ -1,7 +1,7 @@
 using System;
 using UnityEngine;
 
-namespace CouchPilot
+namespace GamepadOverhaul
 {
     // What there is to say about a unit, from what the player's side knows.
     internal static class Units

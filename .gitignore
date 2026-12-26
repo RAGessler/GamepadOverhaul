@@ -1,2 +1,2 @@
-dist/
-backup/
+dist/*
+!dist/GamepadOverhaul.dll

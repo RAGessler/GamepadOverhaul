@@ -5,7 +5,7 @@ using NuclearOption.PhysicalHUD;
 using Unity.Collections;
 using UnityEngine;
 
-namespace CouchPilot
+namespace GamepadOverhaul
 {
     // Picking a target by looking at it, with a stick instead of a mouse. The same units as ever can be picked, by the
     // same button and within the same circle. The look slows down near them and settles on one when the stick is let go,

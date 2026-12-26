@@ -1,5 +1,5 @@
 using System;
-using CouchPilot;
+using GamepadOverhaul;
 
 internal static class Tests
 {

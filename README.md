@@ -1,6 +1,37 @@
-# Couch Pilot
+# Gamepad Overhaul
 
-Pick targets in Nuclear Option with a gamepad, without reaching for the mouse. Version 0.8.9, not released.
+A Nuclear Option mod that makes the whole game playable on a gamepad, without reaching for the mouse or keyboard: picking targets, the big map, target filters, choosing and arming an aircraft, and every menu.
+
+![Picking targets on the map with a crosshair](docs/map.jpg)
+
+## What it does
+
+- **Map with a crosshair.** The right stick moves the map under it and it settles on units nearby. X targets, D-pad left and right step from enemy to enemy.
+- **Picking targets by looking.** In the cockpit the view slows down near a unit and settles on it, and the icon of the one you would take lights up.
+- **Filter wheel.** Hold D-pad left, point, let go: all, air defence, vehicles, aircraft, buildings or ships. Works in flight too.
+- **All menus.** A frame moves over everything a mouse could click, from the main menu to weapons, fuel and cargo. X presses, B goes back.
+- **Orders, nozzles and tilting wings** from the gamepad.
+- **Your own buttons.** They are set in the game's own controls screen.
+
+It stands in for the mouse and keyboard and presses the game's own buttons. It adds no weapons or rules of its own.
+
+| | |
+|---|---|
+| ![Filter wheel in flight](docs/filter-wheel.jpg) | ![The icon looked at is lit up](docs/cockpit.jpg) |
+| ![Arming an aircraft](docs/arming.jpg) | ![Mission list](docs/missions.jpg) |
+
+## Good to know
+
+- Made for an **Xbox pad**. Other pads may work if the game knows them, but the hints show Xbox names. Not tested.
+- **Multiplayer has not been tested.** Moving the mouse always gives the controls back to the mouse.
+- The mission editor is left to the mouse, and text boxes need a keyboard.
+- The game's wheel menu moves from D-pad left to D-pad up, because the filter wheel is on the left.
+
+## Install
+
+Needs BepInEx 5. Download [`GamepadOverhaul.dll`](https://github.com/RAGessler/GamepadOverhaul/releases/latest/download/GamepadOverhaul.dll) and put it in `Nuclear Option\BepInEx\plugins\GamepadOverhaul\`.
+
+## Buttons
 
 | Button | Flying | Big map | Panels beside the map |
 |---|---|---|---|
@@ -37,7 +68,7 @@ Stick and countermeasures keep working with the map open. The trigger does not: 
 
 ## Changing the buttons
 
-In the game: Settings, Controls, Edit Control Bindings. Couch Pilot is the first group in the list, and the buttons are set and saved there like the game's own. It can be done with the gamepad: X on a button, X on Replace, let go of everything, then press the new button.
+In the game: Settings, Controls, Edit Control Bindings. Gamepad Overhaul is the first group in the list, and the buttons are set and saved there like the game's own. It can be done with the gamepad: X on a button, X on Replace, let go of everything, then press the new button.
 
 - The list opens on the gamepad you are holding.
 - These buttons share with the game's on purpose, because they count on the map and in menus, so the game does not ask whether to replace what is there. In flight only the filter wheel and the nozzles count.
@@ -69,8 +100,22 @@ All other menus work the same way: main menu, pause menu, settings, mission list
 
 Works with the cargo window of Cargo Manager Plus. To change the drop order, hold X on a box in the hold, move it with the D-pad or left stick and let go. B cancels, a short press removes the unit. One thing there still needs a keyboard: typing in the search box.
 
-Ideas not built are in [DESIGN-IDEAS.md](DESIGN-IDEAS.md).
+## Settings
 
-Buttons are set in the game. Everything else: `BepInEx/config/ragessler.couchpilot.cfg`. For a TV further away, turn up `TextSize`.
+Buttons are set in the game. Everything else: `BepInEx/config/ragessler.gamepadoverhaul.cfg`. For a TV further away, turn up `TextSize`.
 
-Build: `build.ps1` (add `-Game <folder>`). It runs the tests first.
+| Setting | Normal | What it does |
+|---|---|---|
+| `GamepadMap`, `GamepadMenus`, `Orders` | true | Turn off the map, the menus or orders to units |
+| `MoveSpeed` | 1 | How fast the stick moves the map |
+| `SlowOverUnits` | 0.6 | How much the map and the view slow down near a unit, set for each. 0: off |
+| `SnapToUnits` | 0.7 | How strongly the map and the view settle on a unit, set for each. 0: off |
+| `HighlightTheClosest` | true | Light up the icon of the unit you would target |
+| `TakeTheClosest` | true | Target what you look at. Off: the game's own choice |
+| `FilterWheel`, `NozzlesOnRightStick` | true | The filter wheel in flight, and nozzles on the right stick |
+| `ShowButtonHints` | true | What the buttons do, under the map |
+| `TextSize` | 1 | Size of the mod's text |
+
+## Build
+
+`build.ps1` builds `dist\GamepadOverhaul.dll` against your own copy of the game (`-Game <folder>` for another place) and runs the tests first. No Unity and no .NET SDK needed.

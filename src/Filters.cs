@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
 
-namespace CouchPilot
+namespace GamepadOverhaul
 {
     // The game's own target filters, set in one go. They hold on the map and on the HUD.
     internal static class Filters

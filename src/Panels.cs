@@ -5,7 +5,7 @@ using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
-namespace CouchPilot
+namespace GamepadOverhaul
 {
     // The buttons beside the map and whatever is on the open pages, the game's or another mod's, one step at a time.
     internal static class Panels
