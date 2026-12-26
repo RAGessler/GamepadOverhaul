@@ -2,6 +2,8 @@ using System;
 
 namespace GamepadOverhaul
 {
+    public enum PadLook { Auto, Xbox, PlayStation3, PlayStation4, PlayStation5, Nintendo }
+
     // The sums behind the controls. Nothing from the game in here, so the tests can run without it.
     internal static class Logic
     {
@@ -79,6 +81,50 @@ namespace GamepadOverhaul
             if (n == "RIGHT STICK BUTTON") return "R-STICK CLICK";
             return n.StartsWith("D-PAD ") ? n.Substring(6) : n;
         }
+
+        // Steam's number for a kind of controller.
+        public static PadLook Look(int type)
+        {
+            return type == 8 || type == 10 ? PadLook.Nintendo : type == 5 ? PadLook.PlayStation4 : type == 13 ? PadLook.PlayStation5 : type == 12 ? PadLook.PlayStation3 : PadLook.Xbox;
+        }
+
+        // Each button of the Xbox driver: its name, the name of its picture, then both for PlayStation and Nintendo.
+        private static readonly string[][] buttons =
+        {
+            new[] { "A", "a", "Cross", "cross", "A", "a" }, new[] { "B", "b", "Circle", "circle", "B", "b" },
+            new[] { "X", "x", "Square", "square", "X", "x" }, new[] { "Y", "y", "Triangle", "triangle", "Y", "y" },
+            new[] { "Left Shoulder", "left_shoulder", "L1", "l1", "L", "l" }, new[] { "Right Shoulder", "right_shoulder", "R1", "r1", "R", "r" },
+            new[] { "Left Trigger", "left_trigger", "L2", "l2", "ZL", "zl" }, new[] { "Right Trigger", "right_trigger", "R2", "r2", "ZR", "zr" },
+            new[] { "Back", "back", "Select", "select", "Minus", "minus" }, new[] { "Start", "start", "Start", "start", "Plus", "plus" },
+            new[] { "Guide", "xbox", "PS Button", "ps_button", "Home", "home" },
+            new[] { "Left Stick Button", "left_stick/button", "L3", "left_stick/button", "Left Stick Button", "left_stick/button" },
+            new[] { "Right Stick Button", "right_stick/button", "R3", "right_stick/button", "Right Stick Button", "right_stick/button" }
+        };
+        // What one of them is called on the controller in hand. kind: 0 for names, 1 for pictures. Null if it is called the same.
+        private static string Called(string what, int kind, PadLook look, bool crossed)
+        {
+            int at = Array.FindIndex(buttons, b => b[kind] == what);
+            if (at < 0 || look == PadLook.Xbox || look == PadLook.Auto) return null;
+            if (look == PadLook.Nintendo) return buttons[crossed && at < 4 ? at ^ 1 : at][4 + kind];
+            if (what == "Back" || what == "back") return look == PadLook.PlayStation5 ? (kind == 0 ? "Create" : "create") : look == PadLook.PlayStation4 ? (kind == 0 ? "Share" : "share") : buttons[at][2 + kind];
+            if ((what == "Start" || what == "start") && look != PadLook.PlayStation3) return kind == 0 ? "Options" : "options";
+            return buttons[at][2 + kind];
+        }
+        public static string Name(string name, PadLook look, bool crossed) { return name == null ? null : Called(name.Trim(), 0, look, crossed) ?? name; }
+
+        // The game's pictures go by names such as controller/microsoft_xbox_360_controller/a.
+        private const string XboxPictures = "controller/microsoft_xbox_360_controller/";
+        public static string Picture(string key, PadLook look, bool crossed)
+        {
+            if (key == null || !key.StartsWith(XboxPictures, StringComparison.Ordinal)) return null;
+            string set = look == PadLook.Nintendo ? "nintendo_switch_pro_controller" : look == PadLook.PlayStation5 ? "sony_dualsense" : look == PadLook.PlayStation4 ? "sony_dualshock_4" : look == PadLook.PlayStation3 ? "sony_dualshock_3" : null;
+            if (set == null) return null;
+            string what = key.Substring(XboxPictures.Length);
+            return "controller/" + set + "/" + (Called(what, 1, look, crossed) ?? what);
+        }
+
+        // The Xbox driver's buttons with A and B, and X and Y, changed over.
+        public static ushort Crossed(ushort b) { return (ushort)((b & 0x0FFF) | ((b & 0x5000) << 1) | ((b & 0xA000) >> 1)); }
 
         // Cost of moving the highlight to a box dx, dy away in a direction. Negative if it is not that way.
         // wide and high are half the two boxes' sizes added up, so boxes that overlap are in the same row or column. Loose takes what is well aside too.

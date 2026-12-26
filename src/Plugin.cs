@@ -13,6 +13,8 @@ namespace GamepadOverhaul
         internal const string Version = "0.10.0";
         internal static ManualLogSource Log;
         internal static ConfigEntry<bool> FlightWheel, NozzlesOn, OrdersOn, MapOn, Hints, Closest, LookMark, MenusOn;
+        internal static ConfigEntry<PadLook> Look;
+        internal static ConfigEntry<NintendoButtons> Places;
         internal static ConfigEntry<float> TextSize, MapSpeed, MapSlow, MapSnap, LookSlow, LookSnap;
 
         private void Awake()
@@ -32,10 +34,13 @@ namespace GamepadOverhaul
             MenusOn = Config.Bind("Menus", "GamepadMenus", true, "A frame that moves over everything a mouse could click, in all menus but the mission editor.");
             Hints = Config.Bind("Map", "ShowButtonHints", true, "Show what the buttons do, on the map and in the menus.");
             TextSize = Config.Bind("Display", "TextSize", 1f, new ConfigDescription("Size of this mod's text. Turn it up for a TV.", new AcceptableValueRange<float>(0.6f, 2.5f)));
+            Look = Config.Bind("Controller", "ButtonPictures", PadLook.Auto, "Which controller's buttons the game and this mod show. Auto: the one Steam says it is.");
+            Places = Config.Bind("Controller", "NintendoButtons", NintendoButtons.SamePlaces, "On a Nintendo controller. SamePlaces: each button does what the one in the same place does on an Xbox controller. SameLetters: what the one with the same letter does. If Steam's own Use Nintendo Button Layout already puts them in their places, choose SameLetters.");
 
             Harmony h = new Harmony("ragessler.gamepadoverhaul");
             h.PatchAll(typeof(Plugin).Assembly);
             Pad.Patch(h);
+            Kind.Driver.Patch(h);
             GameObject go = new GameObject("GamepadOverhaul");
             go.hideFlags = HideFlags.HideAndDontSave;
             DontDestroyOnLoad(go);

@@ -86,6 +86,7 @@ namespace GamepadOverhaul
             if (!ReInput.isReady) { Stick = null; return; }
             if (Stick != null && !Stick.isConnected) { Stick = null; Plugin.Log.LogInfo("Controller gone"); }
             if (Stick == null && Time.unscaledTime >= nextSearch) { nextSearch = Time.unscaledTime + 1f; Search(); }
+            Kind.Tick(Stick);
             if (Stale && Stick != null) Bindings();
             foreach (Key k in All) k.Read(Stick);
             Move = Stick == null || moveX < 0 || moveY < 0 ? Vector2.zero : new Vector2(Stick.GetAxisById(moveX), Stick.GetAxisById(moveY));
@@ -166,7 +167,7 @@ namespace GamepadOverhaul
         internal static string Label(Key k)
         {
             ControllerElementIdentifier e = Stick == null || k.At.Count == 0 ? null : Stick.GetElementIdentifierById(k.At[0]);
-            return e == null ? "(no button)" : Logic.Short(e.name);
+            return e == null ? "(no button)" : Logic.Short(Logic.Name(e.name, Kind.Now, Kind.Swapped));
         }
 
         // The game's own use of these buttons is put aside while the map has them. Only the answer to "is it pressed"
