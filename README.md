@@ -23,7 +23,7 @@ It stands in for the mouse and keyboard and presses the game's own buttons. It a
 ## Good to know
 
 - Made for an **Xbox pad**. **Nintendo and PlayStation pads** work through Steam: the game and this mod show the buttons of the pad Steam says you hold. The tables below name the buttons of an Xbox pad.
-- **On a Nintendo pad every button does what the one in the same place does on an Xbox pad**, so X in the tables is the left one, marked Y. If you would rather go by the letters, set `NintendoButtons` to `SameLetters`. Do the same if you have switched off Use Nintendo Button Layout in Steam, which already moves them.
+- **On a Nintendo pad every button does what the one in the same place does on an Xbox pad**, so X in the tables is the left one, marked Y. If you would rather go by the letters, untick *Nintendo: buttons in Xbox places* in the settings. Do the same if you have switched off Use Nintendo Button Layout in Steam, which already moves them.
 - **Multiplayer has not been tested.** Moving the mouse always gives the controls back to the mouse.
 - The mission editor is left to the mouse, and text boxes need a keyboard.
 
@@ -99,13 +99,15 @@ If the game says that all hangars are in use, X or B puts the message away.
 
 With custom cargo chosen, the frame goes on to Manage Cargo. The weapon list is the small arrow to the right of it then.
 
-All other menus work the same way: main menu, pause menu, settings, mission list and pop-ups.
+All other menus work the same way: main menu, pause menu, settings, mission list and pop-ups. In the list of players X opens what a right click does: Steam profile, mute, block and, where you may, kick.
 
 Works with the cargo window of Cargo Manager Plus. To change the drop order, hold X on a box in the hold, move it with the D-pad or left stick and let go. B cancels, a short press removes the unit. One thing there still needs a keyboard: typing in the search box.
 
 ## Settings
 
-Buttons are set in the game. Everything else: `BepInEx/config/ragessler.gamepadoverhaul.cfg`. If the pictures are those of the wrong pad, choose yours under `ButtonPictures`. For a TV further away, turn up `TextSize`.
+In the game: Settings, **Gamepad**, with the gamepad or the mouse. Speeds, how strongly the map and the view settle on units, text size, hints, and which controller's buttons are shown. For a TV further away, turn up the text size. The buttons themselves are set under Controls, as described above.
+
+The same settings and a few more are in `BepInEx/config/ragessler.gamepadoverhaul.cfg`:
 
 | Setting | Normal | What it does |
 |---|---|---|
@@ -113,6 +115,8 @@ Buttons are set in the game. Everything else: `BepInEx/config/ragessler.gamepado
 | `MoveSpeed` | 1 | How fast the stick moves the map |
 | `SlowOverUnits` | 0.6 | How much the map and the view slow down near a unit, set for each. 0: off |
 | `SnapToUnits` | 0.7 | How strongly the map and the view settle on a unit, set for each. 0: off |
+| `ButtonPictures` | Auto | Whose buttons to show. Auto: the pad Steam says you hold |
+| `NintendoButtons` | SamePlaces | SameLetters: go by the letters on a Nintendo pad |
 | `HighlightTheClosest` | true | Light up the icon of the unit you would target |
 | `TakeTheClosest` | true | Target what you look at. Off: the game's own choice |
 | `FilterWheel`, `NozzlesOnRightStick` | true | The filter wheel in flight, and nozzles on the right stick |

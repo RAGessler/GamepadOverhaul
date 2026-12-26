@@ -88,6 +88,14 @@ namespace GamepadOverhaul
             return type == 8 || type == 10 ? PadLook.Nintendo : type == 5 ? PadLook.PlayStation4 : type == 13 ? PadLook.PlayStation5 : type == 12 ? PadLook.PlayStation3 : PadLook.Xbox;
         }
 
+        // A setting as it is written on its slider.
+        public static string Percent(float v) { int p = (int)Math.Round(v * 100f); return p == 0 ? "Off" : p + "%"; }
+        public static string Called(PadLook look, PadLook now)
+        {
+            if (look == PadLook.Auto) return "Auto: " + (now == PadLook.Auto ? "Xbox" : Called(now, now));
+            return look >= PadLook.PlayStation3 && look <= PadLook.PlayStation5 ? "PlayStation " + (3 + look - PadLook.PlayStation3) : look.ToString();
+        }
+
         // Each button of the Xbox driver: its name, the name of its picture, then both for PlayStation and Nintendo.
         private static readonly string[][] buttons =
         {

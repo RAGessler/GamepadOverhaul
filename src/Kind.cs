@@ -24,6 +24,7 @@ namespace GamepadOverhaul
         private static int slot = -1;
         private static float next;
         private static bool refused;
+        internal static void Again() { next = 0f; } // a setting has changed
 
         internal static void Tick(Joystick stick)
         {

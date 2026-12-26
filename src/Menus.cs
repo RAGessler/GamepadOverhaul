@@ -3,6 +3,7 @@ using System.Linq;
 using System.Reflection;
 using HarmonyLib;
 using NuclearOption.MissionEditorScripts.Buttons;
+using NuclearOption.UI;
 using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -50,7 +51,7 @@ namespace GamepadOverhaul
             LetGo(false);
             slider = null;
             Point(null);
-            Active = false; Lit = null; lit = null; list = null; before = null; pressed = null; boughtUntil = 0f;
+            Active = false; Lit = null; lit = null; list = null; before = null; pressed = null; options = null; boughtUntil = 0f;
             if (GameManager.eventSystem != null) GameManager.eventSystem.sendNavigationEvents = PlayerSettings.controllerMenuNavigation;
         }
 
@@ -83,6 +84,7 @@ namespace GamepadOverhaul
 
             if (hangar) Turn();
             WatchList();
+            WatchOptions();
             ToCargo();
             Follow();
             if (hangar && !fresh) Tell();
@@ -207,10 +209,11 @@ namespace GamepadOverhaul
             // Unity keeps a list of all buttons, lists and sliders in use. Things that are clicked without being one of
             // those are looked for in the menus, but not on the map, which has thousands.
             var found = new HashSet<GameObject>();
-            Transform root = hangar ? Told ? ((GameObject)hangarsF.GetValue(menu)).transform : Donating ? ((GameObject)donateF.GetValue(menu)).transform : menu.GetComponentInParent<Canvas>().rootCanvas.transform : null;
+            Transform root = Options != null ? Options.transform : hangar ? Told ? ((GameObject)hangarsF.GetValue(menu)).transform : Donating ? ((GameObject)donateF.GetValue(menu)).transform : menu.GetComponentInParent<Canvas>().rootCanvas.transform : null;
             foreach (Selectable x in Selectable.allSelectablesArray)
                 if (x != null && Counts(x) && (root == null || x.transform.IsChildOf(root))) found.Add(x.gameObject);
-            if (hangar) Clickable(Donating || Told ? root : menu.transform, found);
+            if (Options != null) Clickable(root, found);
+            else if (hangar) Clickable(Donating || Told ? root : menu.transform, found);
             else foreach (GraphicRaycaster r in Object.FindObjectsByType<GraphicRaycaster>(FindObjectsSortMode.None))
             {
                 Canvas c = r.GetComponent<Canvas>();
@@ -310,7 +313,8 @@ namespace GamepadOverhaul
             if (InList) { h.Add(new Hint("Choose", Pad.Main)); h.Add(new Hint("Close", Pad.B)); if (Items().Count > 8) h.Add(new Hint("Jump", Pad.LB, Pad.RB)); return h; }
             if (Carrying) { h.Add(new Hint("Move", Pad.CrossPicture, "D-PAD")); h.Add(new Hint("Drop", Pad.Main).Held("Let go")); h.Add(new Hint("Cancel", Pad.B)); return h; }
             if (Movable) { h.Add(new Hint("Remove", Pad.Main)); h.Add(new Hint("Move", Pad.Main).Held()); h.Add(new Hint("Back", Pad.B)); return h; }
-            h.Add(new Hint(OnSlider ? "Adjust" : "Select", Pad.Main));
+            if (Options != null) { h.Add(new Hint("Select", Pad.Main)); h.Add(new Hint("Close", Pad.B)); return h; }
+            h.Add(new Hint(OnSlider ? "Adjust" : lit != null && lit.GetComponent<RightClickDropdownMenuTrigger>() != null ? "Options" : "Select", Pad.Main));
             if (Hangar)
             {
                 h.Add(new Hint("Back", Pad.B));
@@ -731,6 +735,8 @@ namespace GamepadOverhaul
             if (bar != null) { slider = bar; slidFrom = bar.value; return; }
             clickedAt = Time.unscaledTime;
             opener = null;
+            RightClickDropdownMenuTrigger more = lit.GetComponent<RightClickDropdownMenuTrigger>();
+            if (more != null && more.Target != null) { OpenOptions(more); return; }
             inControls = Controls.ScreenOpen;
             if (inControls && lit.GetComponent<Rewired.UI.ControlMapper.InputFieldInfo>() != null) Controls.Remember(lit, Near());
             // If this opens something, the frame goes into it. In the aircraft menu only these two do.
@@ -755,6 +761,38 @@ namespace GamepadOverhaul
             if (list == null) return;
             List<GameObject> items = Items();
             Light(items.FirstOrDefault(i => i.GetComponent<Toggle>().isOn) ?? items.FirstOrDefault());
+        }
+
+        // What a right click on a player in the list opens: profile, mute, block and, for whoever may, kick and ban. As long
+        // as it is open the frame stays in it.
+        private static RightClickDropdownMenuBase options;
+        private static GameObject optionsOf;
+        private static bool inOptions;
+        private static readonly FieldInfo panelF = F(typeof(DropdownMenuBase), "dropdownPanel"), whichF = F(typeof(RightClickDropdownMenuTrigger), "inputButton");
+        private static readonly MethodInfo hideM = AccessTools.Method(typeof(DropdownMenuBase), "HideMenu");
+        private static GameObject Options { get { GameObject p = options == null ? null : (GameObject)panelF.GetValue(options); return p != null && p.activeInHierarchy ? p : null; } }
+        private static void OpenOptions(RightClickDropdownMenuTrigger more)
+        {
+            options = more.Target; optionsOf = lit; inOptions = false;
+            before = null; pressed = null; clicked = null; clickedName = null;
+            more.OnPointerClick(new PointerEventData(EventSystem.current) { button = (PointerEventData.InputButton)whichF.GetValue(more), position = where, pressPosition = where, clickCount = 1, pointerEnter = lit, pointerPress = lit });
+        }
+        private static void WatchOptions()
+        {
+            if (options == null) return;
+            GameObject panel = Options;
+            if (panel == null)
+            {
+                if (!inOptions && Time.unscaledTime < clickedAt + 0.5f) return; // about to open
+                options = null;
+                if (inOptions && optionsOf != null && (Usable(optionsOf) || Picked(optionsOf))) Light(optionsOf);
+                return;
+            }
+            if (inOptions && lit != null && lit.transform.IsChildOf(panel.transform) && Usable(lit)) return;
+            GameObject first = Choose(Near().Where(g => Reachable((RectTransform)g.transform)));
+            if (first == null) return;
+            inOptions = true;
+            Light(first);
         }
 
         // Custom cargo just taken from the list: on to the button that opens the hold, which has appeared over it.
@@ -919,6 +957,7 @@ namespace GamepadOverhaul
         private static void Back()
         {
             if (InList) { list.Hide(); return; }
+            if (Options != null) { hideM.Invoke(options, null); return; }
             if (Controls.ScreenOpen)
             {
                 List<GameObject> outs = Find();

@@ -10,7 +10,7 @@ namespace GamepadOverhaul
     [BepInPlugin("ragessler.gamepadoverhaul", "Gamepad Overhaul", Version)]
     public class Plugin : BaseUnityPlugin
     {
-        internal const string Version = "0.10.0";
+        internal const string Version = "0.11.0";
         internal static ManualLogSource Log;
         internal static ConfigEntry<bool> FlightWheel, NozzlesOn, OrdersOn, MapOn, Hints, Closest, LookMark, MenusOn;
         internal static ConfigEntry<PadLook> Look;
@@ -65,6 +65,7 @@ namespace GamepadOverhaul
                 MapPad.Tick();
                 CockpitAim.Tick();
                 Menus.Tick();
+                Page.Tick();
             }
             catch (Exception ex) { Fail(ex); MapPad.Leave(); Menus.Leave(); Pad.Block(false, false); }
             NoCursor.Tick();
@@ -80,7 +81,7 @@ namespace GamepadOverhaul
             quiet = Time.unscaledTime + 10f;
             Plugin.Log.LogError(ex);
         }
-        private void OnDestroy() { MapPad.Leave(); Menus.Leave(); NoCursor.Tick(); }
+        private void OnDestroy() { Page.Save(); MapPad.Leave(); Menus.Leave(); NoCursor.Tick(); }
     }
 
     // No mouse cursor while the map or a menu is on the gamepad. One place for both: when each had its own, the one that
