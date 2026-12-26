@@ -91,8 +91,6 @@ namespace GamepadOverhaul
                     Set(to, "_actionCategoryId", Heading); Set(to, "_actionId", e.Id); Set(to, "_axisContribution", Pole.Positive);
                     all.Add(to);
                 }
-                // The filter wheel takes the place of the game's wheel, which goes to where a tap picks the countermeasure.
-                if (high != null && left != null && high.elementType == left.elementType) Set(left, "_elementIdentifierId", high.elementIdentifierId);
             }
 
             ControlMapper screen = manager.transform.root.GetComponentInChildren<ControlMapper>(true);
@@ -123,24 +121,31 @@ namespace GamepadOverhaul
         private static void Fill(ControllerMap usual, ControllerMap map, List<int> known)
         {
             if (usual == null) return;
-            bool first = Entries.All(e => (known == null || !known.Contains(e.Id)) && !map.ContainsAction(e.Id));
+            int wheel = ReInput.mapping.GetActionId(Wheel), one = Pad.Filter.Entry.Id, two = Pad.MapFilter.Entry.Id;
+            // Saved with a version up to 0.9.1: one entry was the filter wheel in flight and on the map, usually on D-pad
+            // left, with the game's wheel moved to D-pad up. Whoever has them there gets the new places, all others keep theirs.
+            if (map.ContainsAction(one) && !map.ContainsAction(two) && (known == null || !known.Contains(two)))
+            {
+                ActionElementMap up = usual.GetElementMapsWithAction(one).FirstOrDefault(), left = usual.GetElementMapsWithAction(wheel).FirstOrDefault();
+                foreach (ActionElementMap m in map.GetElementMapsWithAction(one)) map.CreateElementMap(new ElementAssignment(ControllerType.Joystick, m.elementType, m.elementIdentifierId, m.axisRange, UnityEngine.KeyCode.None, ModifierKeyFlags.None, two, m.axisContribution, m.invert));
+                ActionElementMap filter = map.GetElementMapsWithAction(one).FirstOrDefault(), game = map.GetElementMapsWithAction(wheel).FirstOrDefault();
+                if (up != null && left != null && filter != null && game != null && filter.elementIdentifierId == left.elementIdentifierId && game.elementIdentifierId == up.elementIdentifierId)
+                {
+                    Move(map, filter, up.elementIdentifierId);
+                    Move(map, game, left.elementIdentifierId);
+                    Plugin.Log.LogInfo("The filter wheel is now on " + up.elementIdentifierName + ", the game's wheel menu back on " + left.elementIdentifierName);
+                }
+            }
             foreach (Entry e in Entries)
                 if ((known == null || !known.Contains(e.Id)) && !map.ContainsAction(e.Id))
                     foreach (ActionElementMap m in usual.GetElementMapsWithAction(e.Id)) map.CreateElementMap(Copy(m, m.elementIdentifierId));
             Pad.Stale = true;
-            if (!first) return;
-            // The game's wheel makes room, once: only if it is where the filter wheel has just gone.
-            int wheel = ReInput.mapping.GetActionId(Wheel);
-            ActionElementMap goal = usual.GetElementMapsWithAction(wheel).FirstOrDefault(), filter = map.GetElementMapsWithAction(Pad.Filter.Entry.Id).FirstOrDefault();
-            if (goal == null || filter == null || goal.elementIdentifierId == filter.elementIdentifierId) return;
-            foreach (ActionElementMap m in map.GetElementMapsWithAction(wheel))
-            {
-                if (m.elementIdentifierId != filter.elementIdentifierId) continue;
-                ElementAssignment to = Copy(m, goal.elementIdentifierId);
-                map.DeleteElementMap(m.id);
-                map.CreateElementMap(to);
-                Plugin.Log.LogInfo("The game's wheel menu is now on " + goal.elementIdentifierName + ", where its old button is the filter wheel's");
-            }
+        }
+        private static void Move(ControllerMap map, ActionElementMap m, int element)
+        {
+            ElementAssignment to = Copy(m, element);
+            map.DeleteElementMap(m.id);
+            map.CreateElementMap(to);
         }
         private static ElementAssignment Copy(ActionElementMap m, int element)
         {

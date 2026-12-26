@@ -8,7 +8,7 @@ A Nuclear Option mod that makes the whole game playable on a gamepad, without re
 
 - **Map with a crosshair.** The right stick moves the map under it and it settles on units nearby. X targets, D-pad left and right step from enemy to enemy.
 - **Picking targets by looking.** In the cockpit the view slows down near a unit and settles on it, and the icon of the one you would take lights up.
-- **Filter wheel.** Hold D-pad left, point, let go: all, air defence, vehicles, aircraft, buildings or ships. Works in flight too.
+- **Filter wheel.** Hold D-pad up in flight or D-pad left on the map, point, let go: all, air defence, vehicles, aircraft, buildings or ships.
 - **All menus.** A frame moves over everything a mouse could click, from the main menu to weapons, fuel and cargo. X presses, B goes back.
 - **Orders, nozzles and tilting wings** from the gamepad.
 - **Your own buttons.** They are set in the game's own controls screen.
@@ -25,7 +25,6 @@ It stands in for the mouse and keyboard and presses the game's own buttons. It a
 - Made for an **Xbox pad**. Other pads may work if the game knows them, but the hints show Xbox names. Not tested.
 - **Multiplayer has not been tested.** Moving the mouse always gives the controls back to the mouse.
 - The mission editor is left to the mouse, and text boxes need a keyboard.
-- The game's wheel menu moves from D-pad left to D-pad up, because the filter wheel is on the left.
 
 ## Install
 
@@ -35,9 +34,9 @@ Needs BepInEx 5. Download [`GamepadOverhaul.dll`](https://github.com/RAGessler/G
 
 | Button | Flying | Big map | Panels beside the map |
 |---|---|---|---|
-| D-pad left | hold: filter wheel, tap: filter off / back on | hold: filter wheel, tap: previous enemy | move |
+| D-pad left | the game's wheel menu | hold: filter wheel, tap: previous enemy | move |
 | D-pad right | the game's weapon button | next enemy | move |
-| D-pad up | tap: countermeasure type, hold: the game's wheel menu | zoom in | move |
+| D-pad up | tap: countermeasure type, hold: filter wheel | zoom in | move |
 | D-pad down | gear | zoom out | move |
 | Right stick | look | move the map under the crosshair | |
 | X (Select) | target what you look at, as in the game | target the marked unit | press, hold on a filter: only this one |
@@ -48,9 +47,9 @@ Needs BepInEx 5. Download [`GamepadOverhaul.dll`](https://github.com/RAGessler/G
 
 Stick and countermeasures keep working with the map open. The trigger does not: nothing fires there, and a button pressed in a menu does nothing in flight until it has been let go.
 
-- The filter wheel, in flight and on the map: hold D-pad left, point with the right stick, let go of the D-pad to set. Letting go without pointing cancels, and in flight B does too.
+- The filter wheel: hold D-pad up in flight or D-pad left on the map, point with the right stick, let go of the D-pad to set. Letting go without pointing cancels, and in flight B does too.
 - Clockwise from the top: All, Air defence, Vehicles, Aircraft, Buildings, Ships. All but the first are enemies only. It is meant for a quick change in flight; anything finer is set with the game's own filter buttons beside the map.
-- A tap on D-pad left in flight goes from the filter to All and back to the last filter, also to one set beside the map. Going to All drops no target, going back drops what the filter hides. If the game has something of its own on that button, the tap is the game's.
+- To switch a filter off in flight, hold D-pad up, push the right stick up to All and let go. If you put the filter wheel on a button that has nothing of the game's, a tap on it goes from the filter to All and back to the last filter.
 - Filters press the game's own filter buttons. They decide what can be targeted, on the map and in the cockpit view, and the game drops targets a filter hides. Which symbols the HUD draws is up to the game's HUD mode, not to these filters.
 - The wheel only presses those buttons, so a filter does the same as with a mouse. "Air defence" is the game's AAA, IR SAM, R SAM, RDR and UGV. The Hexhound SAM is a UGV to the game, and the other UGVs come along, because that button takes all or none. A SAM, gun or radar station in a fixed position is a building to the game and needs its BLD button. Right stick click on the map steps into the panels, where every single filter can be switched.
 - Without an aircraft, the map picks airfields: D-pad left/right steps through them, X selects one, X again opens the aircraft menu.
@@ -59,7 +58,7 @@ Stick and countermeasures keep working with the map open. The trigger does not: 
 - Menus and pop-ups always have a button selected, never one that quits, restarts or sells if there is another.
 - After a press the frame stays where it is, also on tabs, mission types and missions. It only moves by itself into a window that opens in front.
 - B presses whatever leads back on the screen: Back, Cancel, Close, Return, a cross, or the only button of a message. The frame then goes back to where you came from. B never leaves a mission or quits the game.
-- Up and down stay in a column, left and right change it, and each column remembers where you were. On the mission screen, right of a mission or Y goes to Start Mission.
+- Up and down stay in a column, left and right change it, and each column remembers where you were. On the mission screen, right of a mission or Y goes to Start Mission, and a click of the right stick opens Customize Mission for the one you are on.
 - To take a group on the map, press X again and again: the mark goes on to the nearest unit that is not a target yet, and the map stays where it is.
 - **Orders:** with units of your own side selected (X), A sends them to the crosshair, as a right click does. A held makes ground vehicles halt or go on.
 - **Nozzles and wings:** hold the right stick in, and LB / RB turn them instead of the throttle. The game has its own limits: the FS-20 locks its nozzles forward at speed, and the VL-49 tilts its wings by itself while flight assist is on.
@@ -74,7 +73,8 @@ In the game: Settings, Controls, Edit Control Bindings. Gamepad Overhaul is the 
 - These buttons share with the game's on purpose, because they count on the map and in menus, so the game does not ask whether to replace what is there. In flight only the filter wheel and the nozzles count.
 - Previous unit and filter wheel may share a button: a tap is the one, holding it the other.
 - Moving through menus is always the D-pad and the left stick. Moving the map is the right stick.
-- **The game's wheel menu** moves from D-pad left to D-pad up, because the filter wheel is on the left now. This happens once and only if it was on that button. A tap on up still changes the countermeasure. To move it: the row Radial Menu in the same list.
+- The filter wheel in flight and the one on the map are two rows in that list, so they can be on different buttons or on the same one.
+- **Coming from 0.9.1 or older:** the filter wheel in flight and the game's wheel menu change places, so the game's is back on D-pad left. Only if both were on their usual buttons; what you set yourself stays.
 - Restore Defaults in that list also brings back this mod's usual buttons.
 - Without the mod the game's own controls stay as they are. If you open and close that list without it, this mod's buttons are forgotten and start on their usual places again.
 

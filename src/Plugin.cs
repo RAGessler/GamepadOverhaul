@@ -22,7 +22,7 @@ namespace GamepadOverhaul
             MapSpeed = Config.Bind("Map", "MoveSpeed", 1f, new ConfigDescription("How fast the right stick moves the map.", new AcceptableValueRange<float>(0.3f, 3f)));
             MapSlow = Config.Bind("Map", "SlowOverUnits", 0.6f, new ConfigDescription("How much the map slows down when a unit is near the crosshair. 0 is off.", new AcceptableValueRange<float>(0f, 1f)));
             MapSnap = Config.Bind("Map", "SnapToUnits", 0.7f, new ConfigDescription("How strongly the crosshair is drawn to a unit once the stick is let go. 0 is off.", new AcceptableValueRange<float>(0f, 1.5f)));
-            FlightWheel = Config.Bind("Cockpit view", "FilterWheel", true, "Hold D-pad left in flight for the filter wheel, as on the map.");
+            FlightWheel = Config.Bind("Cockpit view", "FilterWheel", true, "Hold D-pad up in flight for the filter wheel. A tap is still the next countermeasure.");
             NozzlesOn = Config.Bind("Cockpit view", "NozzlesOnRightStick", true, "Aircraft with nozzles or wings that turn: hold the right stick in, and the throttle buttons turn them. The buttons themselves are set in the game, under Settings, Controls, Gamepad Overhaul.");
             OrdersOn = Config.Bind("Map", "Orders", true, "With units of your own side selected, a button sends them to the crosshair, as a right click does, and halts them when held.");
             LookSlow = Config.Bind("Cockpit view", "SlowOverUnits", 0.6f, new ConfigDescription("How much the right stick slows down when a unit is near the middle of the view. 0 is off.", new AcceptableValueRange<float>(0f, 1f)));

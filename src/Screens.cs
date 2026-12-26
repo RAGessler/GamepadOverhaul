@@ -209,7 +209,7 @@ namespace GamepadOverhaul
         private static float glideFrom;
         private static void Frame(RectTransform t)
         {
-            Rect part = Menus.Active ? Menus.Seen(t) : t.rect;
+            Rect part = Menus.Active ? Menus.Seen(t) : Panels.Whole(t);
             Vector2 a = Menus.OnScreen(t, part.min), z = Menus.OnScreen(t, part.max), at = Menus.OnScreen(t, part.center), size = new Vector2(Mathf.Abs(z.x - a.x), Mathf.Abs(z.y - a.y));
             float now = Time.unscaledTime;
             if (t != litLast)
@@ -324,14 +324,14 @@ namespace GamepadOverhaul
             var h = new List<Hint>();
             Sprite cross = Pad.CrossPicture;
             if (mode == MapPad.State.Panels) { h.Add(new Hint("Move", cross, "D-PAD")); h.Add(new Hint("Press", Pad.Main)); h.Add(new Hint("Only this one", Pad.Main).Held()); h.Add(new Hint("Back", Pad.B)); return h; }
-            if (mode == MapPad.State.Wheel) { h.Add(new Hint("Choose", Pad.StickPicture, "R-STICK")); h.Add(new Hint("Set", Pad.Filter).Held("Let go")); return h; }
+            if (mode == MapPad.State.Wheel) { h.Add(new Hint("Choose", Pad.StickPicture, "R-STICK")); h.Add(new Hint("Set", Pad.MapFilter).Held("Let go")); return h; }
             bool orders = !MapPad.Choosing && MapPad.Commands;
             h.Add(new Hint(MapPad.Choosing ? (MapPad.Chosen(MapPad.Field) ? "Choose aircraft" : "Select airfield") : orders ? "Select" : "Target", Pad.Main));
             if (orders) { h.Add(new Hint("Send here", Pad.Second)); h.Add(new Hint("Halt / go on", Pad.Second).Held()); }
             if (!MapPad.Choosing) h.Add(new Hint("Drop", Pad.Cancel));
             h.Add(new Hint("Next", Pad.Before, Pad.Next));
             h.Add(new Hint("Zoom", Pad.ZoomIn, Pad.ZoomOut));
-            if (!MapPad.Choosing && !orders) h.Add(new Hint("Filters", Pad.Filter).Held());
+            if (!MapPad.Choosing && !orders) h.Add(new Hint("Filters", Pad.MapFilter).Held());
             if (!orders) h.Add(new Hint("Panels", Pad.Panels));
             return h;
         }

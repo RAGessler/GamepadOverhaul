@@ -52,14 +52,14 @@ namespace GamepadOverhaul
                 left.Drop();
             }
             wasOpen = open;
-            if (!open || Screens.Busy) { if (Active) Leave(); Pad.Block(false, false); left.Tick(Pad.Filter.Held, Time.unscaledTime, 0.3f); return; }
+            if (!open || Screens.Busy) { if (Active) Leave(); Pad.Block(false, false); left.Tick(Pad.MapFilter.Held, Time.unscaledTime, 0.3f); return; }
 
-            hand.Tick(Pad.Look.magnitude > 0.4f || Pad.Filter.Down || Pad.Before.Down || Pad.Next.Down || Pad.ZoomIn.Down || Pad.ZoomOut.Down || Pad.Panels.Down || (Mode == State.Panels && (Pad.Left.Down || Pad.Right.Down || Pad.Above.Down || Pad.Below.Down)) || ((Pad.Main.Down || Pad.Second.Down) && Pad.LastUsed));
-            if (hand.Mouse) { if (Active) Leave(); Pad.Block(false, false); left.Tick(Pad.Filter.Held, Time.unscaledTime, 0.3f); return; }
+            hand.Tick(Pad.Look.magnitude > 0.4f || Pad.MapFilter.Down || Pad.Before.Down || Pad.Next.Down || Pad.ZoomIn.Down || Pad.ZoomOut.Down || Pad.Panels.Down || (Mode == State.Panels && (Pad.Left.Down || Pad.Right.Down || Pad.Above.Down || Pad.Below.Down)) || ((Pad.Main.Down || Pad.Second.Down) && Pad.LastUsed));
+            if (hand.Mouse) { if (Active) Leave(); Pad.Block(false, false); left.Tick(Pad.MapFilter.Held, Time.unscaledTime, 0.3f); return; }
 
             if (Mode == State.Off) Mode = State.Map;
 
-            left.Tick(Pad.Filter.Held, Time.unscaledTime, 0.3f);
+            left.Tick(Pad.MapFilter.Held, Time.unscaledTime, 0.3f);
             if (Mode == State.Panels)
             {
                 left.Drop();
@@ -125,7 +125,7 @@ namespace GamepadOverhaul
                 Map.SetZoomLevel(Mathf.Clamp(zoom, 1f, 40f));
             }
             // Back is a tap where the wheel has the same button, and goes on while held where it has one of its own.
-            bool back = Pad.Before.Same(Pad.Filter) ? left.Tapped : before.Fires(Pad.Before.Down, Pad.Before.Held, Time.unscaledTime);
+            bool back = Pad.Before.Same(Pad.MapFilter) ? left.Tapped : before.Fires(Pad.Before.Down, Pad.Before.Held, Time.unscaledTime);
             int way = (back ? -1 : 0) + (right.Fires(Pad.Next.Down, Pad.Next.Held, Time.unscaledTime) ? 1 : 0);
             if (way != 0) { if (Choosing) StepField(way); else Step(way); }
 

@@ -106,8 +106,32 @@ namespace GamepadOverhaul
             else if (hangar && Pad.Y.Down && !InList) { if (Donating) ToConfirm(); else FlyNow(); }
             else if (!hangar && Pad.Y.Down && !InList) { GameObject start = Near().FirstOrDefault(g => Starts(g) && Usable(g)); if (start != null && Reachable((RectTransform)start.transform)) Light(start); }
             if (OnPlane && Pad.Details.Down) { details = !details; Point(lit); }
+            if (!hangar && !InList) Customize(way != 0 || Pad.Main.Down || Pad.B.Down, now);
             if (Pad.Main.Down) Click();
             else if (Pad.B.Down) Back();
+        }
+
+        // The page to change a mission before starting it, straight from the list. Not picked yet, the mission is picked first,
+        // as the game's button is about the one picked. Closing the page leads back to the mission.
+        private static float customUntil;
+        private static bool IsMission(GameObject g) { return g != null && Kind(g) == "MissionSelectItem"; }
+        private static GameObject Customizing() { return Near().FirstOrDefault(g => Words(g).Contains("customize mission") && Usable(g) && Reachable((RectTransform)g.transform)); }
+        private static void Customize(bool other, float now)
+        {
+            if (Pad.Details.Down)
+            {
+                if (IsMission(lit) && !Picked(lit)) { if (Object.FindFirstObjectByType<CustomizeMissionMenu>() != null) { Click(); customUntil = now + 2f; } return; }
+                customUntil = now;
+            }
+            else if (other) customUntil = 0f;
+            // The mission just picked has to be there first.
+            if (now > customUntil || before != null || !(Pad.Details.Down || (IsMission(lit) && Picked(lit)))) return;
+            GameObject open = Customizing(), from = lit;
+            if (open == null) return;
+            customUntil = 0f;
+            Light(open);
+            Click();
+            opener = from;
         }
 
         private static float look;
@@ -274,7 +298,7 @@ namespace GamepadOverhaul
         // ---- what the buttons do now, for the hints ----
 
         internal static float PressedAt { get { return clickedAt; } }
-        private static bool canLeave, canStart;        // looked up now and then: going through all buttons takes time
+        private static bool canLeave, canStart, canCustomize;        // looked up now and then: going through all buttons takes time
         private static float lookAt;
         private static GameObject lookedFor;
         internal static List<Hint> Hints()
@@ -304,10 +328,12 @@ namespace GamepadOverhaul
                 List<GameObject> all = Near();
                 canLeave = path.Count > 0 || Controls.ScreenOpen || all.Any(g => WayOut(g, all) > 0 && !SameKinds(g, all) && Reachable((RectTransform)g.transform));
                 canStart = all.Any(g => Starts(g) && Usable(g) && Reachable((RectTransform)g.transform));
+                canCustomize = IsMission(lit) && !Picked(lit) ? Object.FindFirstObjectByType<CustomizeMissionMenu>() != null : Customizing() != null;
             }
             if (canLeave) h.Add(new Hint("Back", Pad.B));
             else if (GameplayUI.GameIsPaused && NuclearOption.UI.LeaderboardMenu.IsOpen()) h.Add(new Hint("Resume", Pad.B));
             if (canStart) h.Add(new Hint("Start mission", Pad.Y));
+            if (canCustomize) h.Add(new Hint("Customize", Pad.Details));
             if (InRows) h.Add(new Hint("Jump", Pad.LB, Pad.RB));
             return h;
         }
@@ -442,10 +468,10 @@ namespace GamepadOverhaul
                 Window w = path[path.Count - 1];
                 // The main menu is made anew after the settings. Then it is the button with the same name.
                 GameObject from = w.Opener != null ? w.Opener : Near().FirstOrDefault(g => Words(g) == w.Name);
-                if ((from == null || !Usable(from) || !Reachable((RectTransform)from.transform)) && Time.unscaledTime - lostAt < 1.5f) return false; // still closing
+                if ((from == null || !(Usable(from) || Picked(from)) || !Reachable((RectTransform)from.transform)) && Time.unscaledTime - lostAt < 1.5f) return false; // still closing
                 Plugin.Log.LogDebug("window closed, back to " + (from == null ? "nothing" : from.name) + " for " + w.Name);
                 path.RemoveAt(path.Count - 1);
-                if (Usable(from) && Reachable((RectTransform)from.transform)) { Light(from); return true; }
+                if ((Usable(from) || Picked(from)) && Reachable((RectTransform)from.transform)) { Light(from); return true; }
             }
             GameObject near = (InList ? Items() : Near()).OrderBy(g => (Middle((RectTransform)g.transform) - where).sqrMagnitude).FirstOrDefault(g => InList || Reachable((RectTransform)g.transform));
             if (near == null) return false;
@@ -704,6 +730,7 @@ namespace GamepadOverhaul
             Slider bar = lit.GetComponent<Slider>();
             if (bar != null) { slider = bar; slidFrom = bar.value; return; }
             clickedAt = Time.unscaledTime;
+            opener = null;
             inControls = Controls.ScreenOpen;
             if (inControls && lit.GetComponent<Rewired.UI.ControlMapper.InputFieldInfo>() != null) Controls.Remember(lit, Near());
             // If this opens something, the frame goes into it. In the aircraft menu only these two do.
@@ -764,6 +791,7 @@ namespace GamepadOverhaul
         private static HashSet<GameObject> before;
         private static HashSet<GameObject> pressed; // the same, kept for a page that takes long to load
         private static GameObject clicked;       // what may be opening something
+        private static GameObject opener;        // where to go back to, if that is not what was pressed
         private static string clickedName;
         private static Vector2 clickedAtSpot;
         private static Transform clickedAmong;
@@ -809,7 +837,7 @@ namespace GamepadOverhaul
                 if (same >= 0) path.RemoveRange(same, path.Count - same);
                 Plugin.Log.LogDebug("into a window of " + now.Count + " from " + clickedName + ", " + path.Count + " above it");
                 bool beside = Beside(now);
-                path.Add(new Window { Beside = beside, Opener = clicked, Name = clickedName, At = clickedAtSpot, Among = clickedAmong, Inside = new HashSet<GameObject>(now) });
+                path.Add(new Window { Beside = beside, Opener = opener ?? clicked, Name = opener != null ? Words(opener) : clickedName, At = clickedAtSpot, Among = clickedAmong, Inside = new HashSet<GameObject>(now) });
                 before = null;
                 foreach (GameObject g in now) last.Remove(g.transform.parent); // a new list starts afresh
                 if (beside) return;

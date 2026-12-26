@@ -41,7 +41,7 @@ namespace GamepadOverhaul
         // Main selects, on the map and in every menu, as the same button does in flight. Second sends units on the map.
         internal static readonly Key Main = Set("Select", "Select, press", "X", "Select"),
             B = Set("Back", "Back in menus", "B", "Cancel"),
-            Filter = Set("Filter", "Filter wheel (hold)", "D-Pad Left", Controls.Wheel),
+            Filter = Set("Filter", "Filter wheel (hold)", "D-Pad Up", "Next Countermeasure"),
             Before = Set("Previous", "Map: previous unit", "D-Pad Left", Controls.Wheel),
             Next = Set("Next", "Map: next unit", "D-Pad Right", "Next Weapon"),
             ZoomIn = Set("ZoomIn", "Map: zoom in", "D-Pad Up", "Next Countermeasure"),
@@ -52,9 +52,10 @@ namespace GamepadOverhaul
             Y = Set("Fly", "Aircraft: fly now", "Y", "Countermeasures"),
             LB = Set("PageBack", "Menus: jump back", "Left Shoulder", "Throttle", Pole.Negative),
             RB = Set("PageOn", "Menus: jump ahead", "Right Shoulder", "Throttle"),
-            Details = Set("Details", "Aircraft: details", "Right Stick Button", "Center");
-        private static readonly Key[] Ways = { Left, Right, Above, Below }, OnMap = { Filter, Before, Next, ZoomIn, ZoomOut, Panels, Main, Second }, InMenus = { B, Y, LB, RB, Details, Nozzle, Select, Cancel };
-        private static readonly Key[] All = Ways.Concat(OnMap).Concat(InMenus).Concat(new[] { Wheel }).ToArray();
+            Details = Set("Details", "Menus: details, customize", "Right Stick Button", "Center"),
+            MapFilter = Set("MapFilter", "Map: filter wheel (hold)", "D-Pad Left", Controls.Wheel);
+        private static readonly Key[] Ways = { Left, Right, Above, Below }, OnMap = { MapFilter, Before, Next, ZoomIn, ZoomOut, Panels, Main, Second }, InMenus = { B, Y, LB, RB, Details, Nozzle, Select, Cancel };
+        private static readonly Key[] All = Ways.Concat(OnMap).Concat(InMenus).Concat(new[] { Filter, Wheel }).ToArray();
         internal static bool Known { get { return All.Length > 0; } } // the entries above exist once this class has been used
         internal static bool Stale;                                   // the controls have changed
         internal static Vector2 Move;
@@ -177,9 +178,12 @@ namespace GamepadOverhaul
             Blocked.Clear();
             if (Stick == null) { lingering.Clear(); return; }
             bool menus = Menus.Showing;
-            foreach (Key k in Ways) Hold(k, panels || menus);
+            // While the filter wheel is open, a thumb that slips on the D-pad must not change the weapon or open the game's wheel.
+            foreach (Key k in Ways) Hold(k, panels || menus || FilterWheel.Flying);
+            Hold(Wheel, FilterWheel.Flying);
             // One of these is the trigger in flight. On the map and in menus they do something else, and must never do both.
-            foreach (Key k in OnMap) Hold(k, map || panels || menus || (FilterWheel.Waiting && k == Filter));
+            foreach (Key k in OnMap) Hold(k, map || panels || menus);
+            Hold(Filter, panels || menus || FilterWheel.Waiting);
             foreach (Key k in InMenus) Hold(k, menus || (panels && (k == Select || k == Cancel)) || (Nozzles.Waiting && k == Nozzle) || (FilterWheel.Flying && k == Cancel));
             if (GameWheel.Waiting) foreach (int e in Wheel.At) foreach (string s in uses[e]) if (s != Controls.Wheel) Blocked.Add(s);
             if (map || panels) Blocked.Add("Fire"); // wherever it is: the game's own safety goes by a cursor, and there is none now

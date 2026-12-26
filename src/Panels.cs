@@ -40,6 +40,21 @@ namespace GamepadOverhaul
         }
         internal static Vector2 Middle(RectTransform t) { return t.TransformPoint(t.rect.center); }
 
+        // The button with its name, which hangs out below it on the filters for vehicles.
+        internal static Rect Whole(RectTransform t)
+        {
+            Rect all = t.rect;
+            foreach (TMP_Text name in t.GetComponentsInChildren<TMP_Text>(false))
+            {
+                if (string.IsNullOrEmpty(name.text) || !name.enabled) continue;
+                Bounds b = name.textBounds;
+                if (b.size.x <= 0f || b.size.x > 5000f) continue; // not written yet
+                Vector2 a = t.InverseTransformPoint(name.transform.TransformPoint(b.min)), z = t.InverseTransformPoint(name.transform.TransformPoint(b.max));
+                all = Rect.MinMaxRect(Mathf.Min(all.xMin, a.x), Mathf.Min(all.yMin, a.y), Mathf.Max(all.xMax, z.x), Mathf.Max(all.yMax, z.y));
+            }
+            return all;
+        }
+
         // Everything that answers to a click and can be seen, apart from the map itself.
         private static List<GameObject> Find()
         {

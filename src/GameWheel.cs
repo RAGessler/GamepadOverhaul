@@ -2,8 +2,8 @@ using UnityEngine;
 
 namespace GamepadOverhaul
 {
-    // The game's own wheel menu, where it shares a button with something that acts at once, such as the next
-    // countermeasure on D-pad up: a tap does the one, holding it opens the other.
+    // The game's own wheel menu, where the player has put it on a button with something that acts at once: a tap does the
+    // one, holding it opens the other. On D-pad left, where the game has it, it is alone and nothing is done here.
     internal static class GameWheel
     {
         internal static bool Shared;           // the game asks here whether to open it
