@@ -92,7 +92,7 @@ namespace GamepadOverhaul
         public static string Percent(float v) { int p = (int)Math.Round(v * 100f); return p == 0 ? "Off" : p + "%"; }
         public static string Called(PadLook look, PadLook now)
         {
-            if (look == PadLook.Auto) return "Auto: " + (now == PadLook.Auto ? "Xbox" : Called(now, now));
+            if (look == PadLook.Auto) return "Auto (" + (now == PadLook.Auto ? "Xbox" : Called(now, now)) + ")";
             return look >= PadLook.PlayStation3 && look <= PadLook.PlayStation5 ? "PlayStation " + (3 + look - PadLook.PlayStation3) : look.ToString();
         }
 

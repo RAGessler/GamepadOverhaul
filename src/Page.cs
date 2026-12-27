@@ -32,15 +32,15 @@ namespace GamepadOverhaul
         {
             left = new[]
             {
-                Share("Map speed", Plugin.MapSpeed, 0.3f, 3f), Share("Map: slow near units", Plugin.MapSlow, 0f, 1f), Share("Map: settle on units", Plugin.MapSnap, 0f, 1.5f),
-                Share("View: slow near units", Plugin.LookSlow, 0f, 1f), Share("View: settle on units", Plugin.LookSnap, 0f, 1f),
-                Share("Text size", Plugin.TextSize, 0.6f, 2.5f), Tick("Show button hints", Plugin.Hints)
+                Share("Map Sensitivity", Plugin.MapSpeed, 0.3f, 3f), Share("Map Target Slowdown", Plugin.MapSlow, 0f, 1f), Share("Map Target Snap", Plugin.MapSnap, 0f, 1.5f),
+                Share("View Target Slowdown", Plugin.LookSlow, 0f, 1f), Share("View Target Snap", Plugin.LookSnap, 0f, 1f),
+                Tick("Highlight Target in View", Plugin.LookMark), Tick("Prioritize Centered Target", Plugin.Closest)
             };
             right = new[]
             {
-                new Row { Text = "Buttons shown", Entry = Plugin.Look, Look = true }, Tick("Nintendo: buttons in Xbox places", Plugin.Places),
-                Tick("Filter wheel in flight", Plugin.FlightWheel), Tick("Right stick held in turns nozzles", Plugin.NozzlesOn), Tick("Orders to units on the map", Plugin.OrdersOn),
-                Tick("Light up the unit you look at", Plugin.LookMark), Tick("Target the unit you look at", Plugin.Closest)
+                new Row { Text = "Button Icons", Entry = Plugin.Look, Look = true }, Tick("Swap A/B and X/Y (Nintendo)", Plugin.Places),
+                Tick("Show Button Prompts", Plugin.Hints), Share("Text Scaling", Plugin.TextSize, 0.6f, 2.5f),
+                Tick("In-Flight Filter Wheel", Plugin.FlightWheel), Tick("Right Stick Nozzle Control", Plugin.NozzlesOn), Tick("Map Unit Orders", Plugin.OrdersOn)
             };
         }
 
@@ -97,8 +97,8 @@ namespace GamepadOverhaul
                 Transform bar = Part(a, "FieldOfView"), tick = Part(a, "HitMarkers"), title = Part(b, "Title");
                 bar.SetParent(shelf.transform, false); tick.SetParent(shelf.transform, false); title.SetParent(shelf.transform, false);
                 Empty(a); Empty(b);
-                Fill(a, "MAP AND VIEW", left, title, bar, tick);
-                Fill(b, "CONTROLLER", right, title, bar, tick);
+                Fill(a, "MAP AND TARGETING", left, title, bar, tick);
+                Fill(b, "CONTROLLER SETTINGS", right, title, bar, tick);
                 Part(top, "UnitsHeader").GetComponent<TMP_Text>().text = "GAMEPAD OVERHAUL " + Plugin.Version;
                 Transform old = Part(top, "UnitsDropdown");
                 // In the place of the list of units, which the page keeps in the middle.
@@ -188,7 +188,7 @@ namespace GamepadOverhaul
             sure = 0f;
             all.onClick.AddListener(delegate
             {
-                if (Time.unscaledTime > sure) { sure = Time.unscaledTime + 4f; again.text = "Press again to restore"; return; }
+                if (Time.unscaledTime > sure) { sure = Time.unscaledTime + 4f; again.text = "Press Again to Confirm"; return; }
                 sure = 0f;
                 foreach (Row row in Rows) Set(row, row.Entry.DefaultValue);
             });
@@ -221,7 +221,7 @@ namespace GamepadOverhaul
             if (open == null || Time.unscaledTime < nextLook) return;
             nextLook = Time.unscaledTime + 0.3f;
             Show(); // which controller it is may have changed
-            if (again != null) again.text = Time.unscaledTime < sure ? "Press again to restore" : Restore;
+            if (again != null) again.text = Time.unscaledTime < sure ? "Press Again to Confirm" : Restore;
         }
         internal static void Save()
         {

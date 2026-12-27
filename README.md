@@ -23,7 +23,7 @@ It stands in for the mouse and keyboard and presses the game's own buttons. It a
 ## Good to know
 
 - Made for an **Xbox pad**. **Nintendo and PlayStation pads** work through Steam: the game and this mod show the buttons of the pad Steam says you hold. The tables below name the buttons of an Xbox pad.
-- **On a Nintendo pad every button does what the one in the same place does on an Xbox pad**, so X in the tables is the left one, marked Y. If you would rather go by the letters, untick *Nintendo: buttons in Xbox places* in the settings. Do the same if you have switched off Use Nintendo Button Layout in Steam, which already moves them.
+- **On a Nintendo pad every button does what the one in the same place does on an Xbox pad**, so X in the tables is the left one, marked Y. If you would rather go by the letters, untick *Swap A/B and X/Y (Nintendo)* in the settings. Do the same if you have switched off Use Nintendo Button Layout in Steam, which already moves them.
 - **Multiplayer has not been tested.** Moving the mouse always gives the controls back to the mouse.
 - The mission editor is left to the mouse, and text boxes need a keyboard.
 
@@ -105,7 +105,7 @@ Works with the cargo window of Cargo Manager Plus. To change the drop order, hol
 
 ## Settings
 
-In the game: Settings, **Gamepad**, with the gamepad or the mouse. Speeds, how strongly the map and the view settle on units, text size, hints, and which controller's buttons are shown. For a TV further away, turn up the text size. The buttons themselves are set under Controls, as described above.
+In the game: Settings, **Gamepad**, with the gamepad or the mouse. Map sensitivity, target slowdown and snap for the map and the view, button icons, button prompts and text scaling. For a TV further away, turn up Text Scaling. The buttons themselves are set under Controls, as described above.
 
 The same settings and a few more are in `BepInEx/config/ragessler.gamepadoverhaul.cfg`:
 
