@@ -83,13 +83,14 @@ namespace GamepadOverhaul
         // The game's own wheel once more: the same ring, colours and icons, in the same place on the screen in flight.
         private const float Ring = 312f;
         private static int drawn;
+        private static bool ofGame;                    // put together from the parts of the game's, which the main menu has not
         private static void BuildWheel()
         {
             RectTransform w = Holder("Wheel");
             wheel = w.gameObject;
             wheelFade = wheel.AddComponent<CanvasGroup>();
             w.localScale = Vector3.one * Mathf.Lerp(1f, scale, 0.6f);
-            drawn = Filters.Changes;
+            drawn = Filters.Changes; ofGame = SceneSingleton<RadialMenuMain>.i != null;
             dial = new Dial(w);
             small = Dial.Word(w, 17f, 124f);
             small.rectTransform.anchoredPosition = new Vector2(0f, -36f);
@@ -158,14 +159,15 @@ namespace GamepadOverhaul
                 return t;
             }
             // Which one is pointed at and which is in force, -1 for none.
-            internal void Paint(int on, int set, Color warn)
+            internal void Paint(int on, int set, Color warn, string says = null)
             {
                 for (int i = 0; i < slices.Count; i++)
                 {
                     slices[i].color = i == on ? sliceOn : sliceOff;
                     icons[i].color = i == on ? iconOn : i == set ? warn : iconOff; // the one in force is the colour of the line that names it
                 }
-                Put(middle, on < 0 ? "FILTER" : Logic.Lines(Filters.Wheel[on].Name), on < 0 ? iconOff : white);
+                if (says != null) Put(middle, says, white);
+                else Put(middle, on < 0 ? "FILTER" : Logic.Lines(Filters.Wheel[on].Name), on < 0 ? iconOff : white);
             }
         }
 
@@ -297,7 +299,7 @@ namespace GamepadOverhaul
         {
             bool hud = SceneSingleton<CombatHUD>.i != null && SceneSingleton<DynamicMap>.i != null;
             if (root != null && (scale != Plugin.TextSize.Value || (hud && !withHud))) { Object.Destroy(root); root = null; }
-            bool playing = Menus.Active || (hud && !Busy && (Units.Plane != null || MapPad.Active));
+            bool playing = Menus.Active || Page.Placing || (hud && !Busy && (Units.Plane != null || MapPad.Active));
             if (!playing) { if (root != null && root.activeSelf) root.SetActive(false); return; }
             if (root == null && !Build()) return;
             if (!root.activeSelf) root.SetActive(true);
@@ -350,9 +352,9 @@ namespace GamepadOverhaul
 
         private static void DrawWheel(bool map, Color calm, Color warn)
         {
-            if (drawn != Filters.Changes) { float seen = wheelFade.alpha; Object.Destroy(wheel); BuildWheel(); wheelFade.alpha = seen; }
-            // Also while its place is being set, but only with a game going on: the main menu has no wheel to take the parts from.
-            bool placing = Page.Placing && withHud && SceneSingleton<RadialMenuMain>.i != null, open = FilterWheel.Open || placing;
+            if (drawn != Filters.Changes || (Page.Placing && ofGame != (SceneSingleton<RadialMenuMain>.i != null))) { float seen = wheelFade.alpha; Object.Destroy(wheel); BuildWheel(); wheelFade.alpha = seen; }
+            // Also while its place is being set, in the main menu too.
+            bool placing = Page.Placing, open = FilterWheel.Open || placing;
             if (placing) map = false;
             // It comes and goes as the game's does.
             wheelFade.alpha = Mathf.Clamp01(wheelFade.alpha + (open ? 10f : -8f) * Time.unscaledDeltaTime);
@@ -367,8 +369,9 @@ namespace GamepadOverhaul
                 w.anchoredPosition = new Vector2(Logic.Across(Plugin.WheelAcross.Value, edge0.x), Plugin.WheelUp.Value * edge0.y + (Plugin.WheelUp.Value == 0f ? 3f : 0f));
             }
             Filters.Current();
-            dial.Paint(FilterWheel.Slice, Filters.Place, warn);
-            int n = FilterWheel.Drops;
+            // It may well cover the slider that moves it, so it says itself where it is.
+            dial.Paint(placing ? -1 : FilterWheel.Slice, placing ? -1 : Filters.Place, warn, placing ? Page.Placed : null);
+            int n = placing ? 0 : FilterWheel.Drops;
             Put(small, n == 0 ? null : "drops " + n, warn);
         }
 

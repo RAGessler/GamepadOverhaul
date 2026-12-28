@@ -284,7 +284,8 @@ namespace GamepadOverhaul
         // ---- the frame ----
 
         // For a page that puts something new in the place of what was pressed. Gone without a word, that looks like a window closing.
-        internal static void Onto(GameObject g) { if (Active && Usable(g)) Light(g); }
+        internal static void Onto(GameObject g) { if (Active && Usable(g)) { Light(g); put = g; } }
+        private static GameObject put;           // where a page has put the frame itself
         private static void Light(GameObject g)
         {
             if (g == null) return;
@@ -880,7 +881,7 @@ namespace GamepadOverhaul
                 path.Add(new Window { Beside = beside, Opener = opener ?? clicked, Name = opener != null ? Words(opener) : clickedName, At = clickedAtSpot, Among = clickedAmong, Inside = new HashSet<GameObject>(now) });
                 before = null;
                 foreach (GameObject g in now) last.Remove(g.transform.parent); // a new list starts afresh
-                if (beside) return;
+                if (beside || (put != null && put == lit && now.Contains(put))) return;
                 // Into the list, if there is one.
                 var rows = now.Where(Scrolls).GroupBy(g => g.GetComponentInParent<ScrollRect>()).OrderByDescending(g => g.Count()).FirstOrDefault();
                 Light(rows != null ? Choose(rows) : (hangar ? now.FirstOrDefault(g => g.GetComponent<TMP_Dropdown>() != null) : null) ?? Choose(now));
