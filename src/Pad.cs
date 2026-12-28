@@ -152,6 +152,7 @@ namespace GamepadOverhaul
         // The game's own picture of a button, the ones its controls screen shows. Null if it has none for this pad.
         private static readonly Dictionary<int, Sprite> pictures = new Dictionary<int, Sprite>();
         internal static Sprite Picture(Key k) { return k.At.Count == 0 ? null : Picture(k.At[0]); }
+        internal static Sprite LeftPicture { get { return Picture(Find("Left Stick", moveX)); } }
         internal static Sprite StickPicture { get { return Picture(Find("Right Stick", stickX)); } }
         internal static Sprite CrossPicture { get { return Picture(Find("D-Pad", -1)); } }
         private static int Find(string name, int otherwise) { int id = Stick == null ? -1 : Find(Stick, name); return id < 0 ? otherwise : id; }

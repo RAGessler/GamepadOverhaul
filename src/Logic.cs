@@ -112,6 +112,12 @@ namespace GamepadOverhaul
             float far = Math.Abs(share), x = far <= 0.8f ? far * 815f : 652f + (edge - 652f) * (far - 0.8f) / 0.2f;
             return Math.Sign(share) * Math.Max(0f, Math.Min(x, edge));
         }
+        // The other way round: how far that is.
+        public static float Share(float x, float edge)
+        {
+            float far = Math.Abs(x);
+            return Math.Sign(x) * (far <= 652f || edge <= 652f ? far / 815f : 0.8f + 0.2f * (far - 652f) / (edge - 652f));
+        }
         public static string Side(float share, string less, string more) { int p = (int)Math.Round(share * 100f); return p == 0 ? "Center" : Math.Abs(p) + "% " + (p < 0 ? less : more); }
 
         // Stick to speed: fine near the middle, full at the edge.

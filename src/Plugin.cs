@@ -78,10 +78,11 @@ namespace GamepadOverhaul
                 Nozzles.Tick();
                 MapPad.Tick();
                 CockpitAim.Tick();
+                Placer.Tick();
                 Menus.Tick();
                 Page.Tick();
             }
-            catch (Exception ex) { Fail(ex); MapPad.Leave(); Menus.Leave(); Pad.Block(false, false); }
+            catch (Exception ex) { Fail(ex); MapPad.Leave(); Placer.Stop(); Menus.Leave(); Pad.Block(false, false); }
             NoCursor.Tick();
         }
         private void LateUpdate()
@@ -95,7 +96,7 @@ namespace GamepadOverhaul
             quiet = Time.unscaledTime + 10f;
             Plugin.Log.LogError(ex);
         }
-        private void OnDestroy() { Page.Save(); MapPad.Leave(); Menus.Leave(); NoCursor.Tick(); }
+        private void OnDestroy() { Placer.Stop(); Page.Save(); MapPad.Leave(); Menus.Leave(); NoCursor.Tick(); }
     }
 
     // No mouse cursor while the map or a menu is on the gamepad. One place for both: when each had its own, the one that

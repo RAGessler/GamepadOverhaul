@@ -82,6 +82,7 @@ namespace GamepadOverhaul
             GameObject chosen = EventSystem.current.currentSelectedGameObject;
             if (chosen != null) { if (fresh) wish = chosen; EventSystem.current.SetSelectedGameObject(null); }
 
+            if (Placer.On) { held = way; Placer.ByPad(); return; }
             if (hangar) Turn();
             WatchList();
             WatchOptions();
@@ -311,6 +312,7 @@ namespace GamepadOverhaul
         {
             var h = new List<Hint>();
             if (Controls.Asking) return h;
+            if (Placer.On) return Placer.Hints();
             if (Told) { h.Add(new Hint("Close", Pad.Main, Pad.B)); return h; }
             if (Sliding) { h.Add(new Hint("Fine", Pad.Left, Pad.Right)); h.Add(new Hint("Coarse", Pad.LB, Pad.RB)); h.Add(new Hint("Done", Pad.Main)); h.Add(new Hint("Undo", Pad.B)); return h; }
             if (InList) { h.Add(new Hint("Choose", Pad.Main)); h.Add(new Hint("Close", Pad.B)); if (Items().Count > 8) h.Add(new Hint("Jump", Pad.LB, Pad.RB)); return h; }

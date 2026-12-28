@@ -190,6 +190,10 @@ namespace GamepadOverhaul
             return round[which] = Sprite.Create(t, new Rect(0, 0, n, n), new Vector2(0.5f, 0.5f));
         }
 
+        // How big the wheel is, and how far from the middle it can go and still be on the screen.
+        internal static float Radius { get { return Ring / 2f * Mathf.Lerp(1f, Plugin.TextSize.Value, 0.6f); } }
+        internal static Vector2 Edge { get { return root == null ? Vector2.zero : ((RectTransform)root.transform).rect.size / 2f - new Vector2(Radius, Radius); } }
+
         internal static RectTransform Holder(string name)
         {
             GameObject g = new GameObject(name, typeof(RectTransform));
@@ -299,7 +303,7 @@ namespace GamepadOverhaul
         {
             bool hud = SceneSingleton<CombatHUD>.i != null && SceneSingleton<DynamicMap>.i != null;
             if (root != null && (scale != Plugin.TextSize.Value || (hud && !withHud))) { Object.Destroy(root); root = null; }
-            bool playing = Menus.Active || Page.Placing || (hud && !Busy && (Units.Plane != null || MapPad.Active));
+            bool playing = Menus.Active || Placer.On || (hud && !Busy && (Units.Plane != null || MapPad.Active));
             if (!playing) { if (root != null && root.activeSelf) root.SetActive(false); return; }
             if (root == null && !Build()) return;
             if (!root.activeSelf) root.SetActive(true);
@@ -339,7 +343,7 @@ namespace GamepadOverhaul
                 box.position = MapPad.Under.transform.position;
                 Put(under, Units.Name(u) + "\n" + Units.Place(u), Units.Hostile(u) ? hostile : calm);
             }
-            RectTransform framed = Menus.Active ? Menus.Lit : mode == MapPad.State.Panels ? Panels.Lit : null;
+            RectTransform framed = Placer.On ? null : Menus.Active ? Menus.Lit : mode == MapPad.State.Panels ? Panels.Lit : null;
             if (framed != null) Frame(framed); else litLast = null;
             light.gameObject.SetActive(framed != null);
             if (framed != null)
@@ -352,9 +356,9 @@ namespace GamepadOverhaul
 
         private static void DrawWheel(bool map, Color calm, Color warn)
         {
-            if (drawn != Filters.Changes || (Page.Placing && ofGame != (SceneSingleton<RadialMenuMain>.i != null))) { float seen = wheelFade.alpha; Object.Destroy(wheel); BuildWheel(); wheelFade.alpha = seen; }
+            if (drawn != Filters.Changes || (Placer.On && ofGame != (SceneSingleton<RadialMenuMain>.i != null))) { float seen = wheelFade.alpha; Object.Destroy(wheel); BuildWheel(); wheelFade.alpha = seen; }
             // Also while its place is being set, in the main menu too.
-            bool placing = Page.Placing, open = FilterWheel.Open || placing;
+            bool placing = Placer.On, open = FilterWheel.Open || placing;
             if (placing) map = false;
             // It comes and goes as the game's does.
             wheelFade.alpha = Mathf.Clamp01(wheelFade.alpha + (open ? 10f : -8f) * Time.unscaledDeltaTime);
@@ -364,13 +368,11 @@ namespace GamepadOverhaul
             RectTransform w = (RectTransform)wheel.transform;
             if (map) w.position = MapPad.Centre; else
             {
-                float half = Ring / 2f * w.localScale.x;
-                Vector2 edge0 = ((RectTransform)root.transform).rect.size / 2f - new Vector2(half, half);
+                Vector2 edge0 = Edge;
                 w.anchoredPosition = new Vector2(Logic.Across(Plugin.WheelAcross.Value, edge0.x), Plugin.WheelUp.Value * edge0.y + (Plugin.WheelUp.Value == 0f ? 3f : 0f));
             }
             Filters.Current();
-            // It may well cover the slider that moves it, so it says itself where it is.
-            dial.Paint(placing ? -1 : FilterWheel.Slice, placing ? -1 : Filters.Place, warn, placing ? Page.Placed : null);
+            dial.Paint(placing ? -1 : FilterWheel.Slice, placing ? -1 : Filters.Place, warn, placing ? Placer.Says : null);
             int n = placing ? 0 : FilterWheel.Drops;
             Put(small, n == 0 ? null : "drops " + n, warn);
         }

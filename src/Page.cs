@@ -20,7 +20,6 @@ namespace GamepadOverhaul
             internal string Text;
             internal ConfigEntryBase Entry;
             internal float Least, Most;                 // for a slider in steps of five percent
-            internal Func<float, string> Says = Logic.Percent;
             internal bool Look;                         // for the list of the kinds of controller
             internal bool Ticks { get { return Entry is ConfigEntry<bool> || Entry is ConfigEntry<NintendoButtons>; } }
             internal string Name { get { return "GamepadOverhaul " + Entry.Definition.Section + " " + Entry.Definition.Key; } }
@@ -42,8 +41,6 @@ namespace GamepadOverhaul
                 new Row { Text = "Button Icons", Entry = Plugin.Look, Look = true }, Tick("Swap A/B and X/Y (Nintendo)", Plugin.Places),
                 Tick("Show Button Prompts", Plugin.Hints), Share("Text Scaling", Plugin.TextSize, 0.6f, 2.5f),
                 Tick("In-Flight Filter Wheel", Plugin.FlightWheel),
-                new Row { Text = "Filter Wheel Horizontal", Entry = Plugin.WheelAcross, Least = -1f, Most = 1f, Says = v => Logic.Side(v, "Left", "Right") },
-                new Row { Text = "Filter Wheel Vertical", Entry = Plugin.WheelUp, Least = -1f, Most = 1f, Says = v => Logic.Side(v, "Down", "Up") },
                 Tick("Right Stick Nozzle Control", Plugin.NozzlesOn), Tick("Map Unit Orders", Plugin.OrdersOn)
             };
         }
@@ -52,11 +49,7 @@ namespace GamepadOverhaul
         private static GameObject open;
         private static readonly Dictionary<Row, Action> show = new Dictionary<Row, Action>();
         private static bool showing;
-        private static float placed = -9f;
-        // The wheel shows where it goes: with the frame on what moves it, and for a moment after the mouse has.
-        internal static bool Placing { get { return open != null && (Time.unscaledTime < placed + 2f || (Menus.Active && Menus.Lit != null && movers.Any(m => m != null && Menus.Lit.IsChildOf(m)))); } }
-        internal static string Placed { get { return Logic.Side(Plugin.WheelAcross.Value, "Left", "Right") + "\n" + Logic.Side(Plugin.WheelUp.Value, "Down", "Up"); } }
-        private static readonly List<Transform> movers = new List<Transform>();
+        private static GameObject knob;                 // a button like the game's, to make others from
         private static float unsaved = -1f, sure, nextLook;
         private static TMP_Text again;
 
@@ -117,8 +110,8 @@ namespace GamepadOverhaul
                 c2.name = Mine + "IconPanel";
                 Presets(a2, b2, title, button);
                 IconPage(c2, title, button);
-                Fill(a, "MAP AND TARGETING", left, title, bar, tick, button, drop);
-                Fill(b, "CONTROLLER SETTINGS", right, title, bar, tick, button, drop);
+                Fill(a, "MAP AND TARGETING", left, title, bar, tick, drop);
+                Fill(b, "CONTROLLER SETTINGS", right, title, bar, tick, drop);
                 Part(top, "UnitsHeader").GetComponent<TMP_Text>().text = "GAMEPAD OVERHAUL " + Plugin.Version;
                 Transform old = Part(top, "UnitsDropdown");
                 // In the place of the list of units, which the page keeps in the middle.
@@ -130,18 +123,19 @@ namespace GamepadOverhaul
                 Object.DestroyImmediate(reset.GetComponent<SettingsMenuButton>());
                 RectTransform r = (RectTransform)reset.transform;
                 r.anchorMin = r.anchorMax = r.pivot = new Vector2(0.5f, 0.5f);
-                r.anchoredPosition = new Vector2(190f, 0f);
-                r.sizeDelta = new Vector2(360f, 40f);
+                r.anchoredPosition = new Vector2(365f, 0f);
+                r.sizeDelta = new Vector2(345f, 40f);
                 TMP_Text says = reset.GetComponentInChildren<TMP_Text>(true);
                 says.text = Restore;
                 says.textWrappingMode = TextWrappingModes.NoWrap;
-                foreach (string n in new[] { "Presets|Filter Wheel Presets|-190", "Leave|< Back to Gamepad Settings|0" })
+                foreach (string n in new[] { "Presets|Filter Wheel Presets|-365", "Position|Filter Wheel Position|0", "Leave|< Back to Gamepad Settings|0" })
                 {
                     string[] p = n.Split('|');
-                    RectTransform k = (RectTransform)Press(button, old, p[0], p[1], 0f, 0f, 360f, 40f).transform;
+                    RectTransform k = (RectTransform)Press(button, old, p[0], p[1], 0f, 0f, p[0] == "Leave" ? 360f : 345f, 40f).transform;
                     k.anchorMin = k.anchorMax = k.pivot = new Vector2(0.5f, 0.5f);
                     k.anchoredPosition = new Vector2(int.Parse(p[2]), 0f);
                 }
+                knob = Object.Instantiate(button, shelf.transform);
                 page = made;
             }
             finally { if (page == null) Object.Destroy(shelf); }
@@ -154,7 +148,7 @@ namespace GamepadOverhaul
         private static readonly string[] typeNames = { "Aircraft", "Buildings", "Ground", "Missiles", "Ships" };
         private static int slot;
         private static readonly Color lit = new Color(0.4f, 0.85f, 0.45f);
-        private static GameObject Press(GameObject button, Transform on, string name, string says, float x, float y, float wide, float high)
+        internal static GameObject Press(GameObject button, Transform on, string name, string says, float x, float y, float wide, float high)
         {
             GameObject g = Object.Instantiate(button, on);
             g.name = Mine + name;
@@ -222,6 +216,16 @@ namespace GamepadOverhaul
             for (int i = 0; i < which.Length; i++) Press(button, on, "Filter " + which[i], says[i], i % 2 == 0 ? -134f : 134f, y - i / 2 * 50f, 256f, 42f);
             y -= (which.Length + 1) / 2 * 50f;
         }
+        // One that stands at the bottom of a screen of its own.
+        internal static void Knob(GameObject g, float x, Action does)
+        {
+            RectTransform r = (RectTransform)g.transform;
+            r.anchorMin = r.anchorMax = new Vector2(0.5f, 0f); r.pivot = new Vector2(0.5f, 0.5f);
+            r.anchoredPosition = new Vector2(x, 40f);
+            Button k = g.GetComponent<Button>();
+            k.onClick = new Button.ButtonClickedEvent();
+            k.onClick.AddListener(delegate { does(); });
+        }
         private static Button Knob(GameObject on, string name, Action does)
         {
             Button k = Part(on.transform, Mine + name).GetComponent<Button>();
@@ -231,7 +235,7 @@ namespace GamepadOverhaul
         }
         private static void UsePresets(GameObject on)
         {
-            GameObject[] settings = { Part(on.transform, "CameraPanel").gameObject, Part(on.transform, "KillFeedPanel").gameObject, Part(on.transform, "GamepadOverhaulDefaults").gameObject, Part(on.transform, Mine + "Presets").gameObject };
+            GameObject[] settings = { Part(on.transform, "CameraPanel").gameObject, Part(on.transform, "KillFeedPanel").gameObject, Part(on.transform, "GamepadOverhaulDefaults").gameObject, Part(on.transform, Mine + "Presets").gameObject, Part(on.transform, Mine + "Position").gameObject };
             GameObject[] filters = { Part(on.transform, Mine + "SlicePanel").gameObject, Part(on.transform, Mine + "ButtonPanel").gameObject, Part(on.transform, Mine + "Leave").gameObject };
             TMP_Text head = Part(on.transform, "UnitsHeader").GetComponent<TMP_Text>(), undo = Part(on.transform, Mine + "Reset").GetComponentInChildren<TMP_Text>(true);
             string title = head.text;
@@ -317,7 +321,7 @@ namespace GamepadOverhaul
             turn(false);
         }
         private static void Empty(Transform t) { for (int i = t.childCount - 1; i >= 0; i--) Object.DestroyImmediate(t.GetChild(i).gameObject); }
-        private static void Fill(Transform panel, string name, Row[] rows, Transform title, Transform bar, Transform tick, GameObject button, TMP_Dropdown drop)
+        private static void Fill(Transform panel, string name, Row[] rows, Transform title, Transform bar, Transform tick, TMP_Dropdown drop)
         {
             GameObject head = Object.Instantiate(title.gameObject, panel);
             head.name = "Title";
@@ -345,13 +349,6 @@ namespace GamepadOverhaul
                 if (s != null) { s.onValueChanged = new Slider.SliderEvent(); s.gameObject.name = "Slider"; }
                 Toggle t = g.GetComponentInChildren<Toggle>(true);
                 if (t != null) { t.onValueChanged = new Toggle.ToggleEvent(); t.gameObject.name = "Toggle"; }
-                if (row.Entry != Plugin.WheelUp) continue;
-                // Both sliders at once, in a row like the others but with nothing else in it.
-                GameObject line = Object.Instantiate(tick.gameObject, panel);
-                line.name = Mine + "Place";
-                Empty(line.transform);
-                RectTransform k = (RectTransform)Press(button, line.transform, "Centre", "Reset Wheel Position", 0f, 0f, 320f, 38f).transform;
-                k.anchorMin = k.anchorMax = k.pivot = new Vector2(0.5f, 0.5f);
             }
         }
 
@@ -406,7 +403,7 @@ namespace GamepadOverhaul
                 show[row] = delegate
                 {
                     s.value = Steps(((ConfigEntry<float>)row.Entry).Value);
-                    says.text = row.Says(((ConfigEntry<float>)row.Entry).Value);
+                    says.text = Logic.Percent(((ConfigEntry<float>)row.Entry).Value);
                 };
                 s.onValueChanged.AddListener(v => { if (!showing) Set(row, v / 20f); });
             }
@@ -420,12 +417,9 @@ namespace GamepadOverhaul
                 sure = 0f;
                 foreach (Row row in Rows) Set(row, row.Entry.DefaultValue);
                 foreach (ConfigEntry<string> p in Plugin.Presets.Concat(Plugin.Icons)) p.Value = (string)p.DefaultValue;
-                placed = -9f;
+                Put(Plugin.WheelAcross, Plugin.WheelAcross.DefaultValue); Put(Plugin.WheelUp, Plugin.WheelUp.DefaultValue);
             });
-            movers.Clear();
-            foreach (Row row in Rows) if (row.Entry == Plugin.WheelAcross || row.Entry == Plugin.WheelUp) movers.Add(Part(on.transform, row.Name));
-            movers.Add(Part(on.transform, Mine + "Place"));
-            Knob(on, "Centre", delegate { foreach (Row row in Rows) if (row.Entry == Plugin.WheelAcross || row.Entry == Plugin.WheelUp) Set(row, row.Entry.DefaultValue); });
+            Knob(on, "Position", delegate { Placer.Start(Object.FindFirstObjectByType<SettingsMenu>(), knob); });
             UsePresets(on);
             Show();
         }
@@ -440,15 +434,18 @@ namespace GamepadOverhaul
         // At once in the game, in the file when it has settled: a slider goes through many values.
         private static void Set(Row row, object to)
         {
-            ConfigFile file = row.Entry.ConfigFile;
-            bool each = file.SaveOnConfigSet;
-            file.SaveOnConfigSet = false;
-            try { row.Entry.BoxedValue = to; }
-            finally { file.SaveOnConfigSet = each; }
-            unsaved = Time.unscaledTime;
-            if (row.Entry == Plugin.WheelAcross || row.Entry == Plugin.WheelUp) placed = Time.unscaledTime;
+            Put(row.Entry, to);
             if (row.Look || row.Entry == Plugin.Places) Kind.Again();
             Show();
+        }
+        internal static void Put(ConfigEntryBase entry, object to)
+        {
+            ConfigFile file = entry.ConfigFile;
+            bool each = file.SaveOnConfigSet;
+            file.SaveOnConfigSet = false;
+            try { entry.BoxedValue = to; }
+            finally { file.SaveOnConfigSet = each; }
+            unsaved = Time.unscaledTime;
         }
 
         internal static void Tick()
