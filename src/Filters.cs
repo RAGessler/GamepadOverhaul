@@ -57,7 +57,7 @@ namespace GamepadOverhaul
             string own = Pictures.FirstOrDefault(x => Logic.Short0(x) == p.Icon);
             if (own != null) return Picture(own);
             string[] types = Logic.Types.Where(b => Logic.Lit(p.On, b)).ToArray(), kinds = Logic.Kinds.Where(b => Logic.Lit(p.On, b)).ToArray();
-            if (types.Length != 1) return null;
+            if (types.Length != 1 || p.Has(Logic.Laser)) return null; // the picture would be the same as without the laser
             switch (types[0] != "GND" || kinds.Length == Logic.Kinds.Length ? types[0] : p.Name == AirDefences ? "R SAM" : kinds.Length == 1 ? kinds[0] : "")
             {
                 case "GND": return Picture("tankIcon");
@@ -94,14 +94,23 @@ namespace GamepadOverhaul
             return pictures[name] = Resources.FindObjectsOfTypeAll<Sprite>().FirstOrDefault(x => x.name == name);
         }
 
-        private sealed class Plan { internal readonly Dictionary<TargetListSelector_ToggleButton, bool> On = new Dictionary<TargetListSelector_ToggleButton, bool>(); }
+        private sealed class Plan { internal bool Laser, Hud; internal readonly Dictionary<TargetListSelector_ToggleButton, bool> On = new Dictionary<TargetListSelector_ToggleButton, bool>(); }
 
         private static Plan Make(Preset of)
         {
             TargetListSelector t = SceneSingleton<TargetListSelector>.i;
-            Plan p = new Plan();
+            Plan p = new Plan { Laser = of.On != null && of.Has(Logic.Laser), Hud = of.On != null && of.Has(Logic.Hud) };
+            if (p.Hud)
+            {
+                // As the game does it: the sides and the types by the first list, the vehicles by the second.
+                HUDOptions hud = SceneSingleton<HUDOptions>.i;
+                HUDOptions_Priorities by = hud.listModes[(int)hud.currentMode].settings;
+                for (int i = 0; i < by.listCategories.Count; i++) p.On[i < 2 ? t.toggleFactionItems[i] : t.toggleUnitTypesItems[i - 2]] = by.listCategories[i].typePriority;
+                for (int i = 0; i < by.listVehicles.Count; i++) p.On[t.toggleVehicleTypesItems[i]] = by.listVehicles[i].typePriority;
+                return p;
+            }
             foreach (TargetListSelector_ToggleButton b in t.toggleFactionItems.Concat(t.toggleUnitTypesItems)) p.On[b] = of.Has(Label(b));
-            var others = new HashSet<string>(p.On.Keys.Select(Label));
+            var others = new HashSet<string>(p.On.Keys.Select(Label)) { Logic.Laser };
             bool every = of.On == null || of.On.All(others.Contains);
             foreach (TargetListSelector_ToggleButton b in t.toggleVehicleTypesItems) p.On[b] = every || of.Has(Label(b));
             return p;
@@ -146,6 +155,8 @@ namespace GamepadOverhaul
             TargetListSelector t = SceneSingleton<TargetListSelector>.i;
             FactionMode m = DynamicMap.GetFactionMode(u.NetworkHQ, false);
             foreach (TargetListSelector_ToggleButton b in t.toggleFactionItems) if (((int)m == 2 && b.sameFaction || (int)m == 4 && !b.sameFaction) && Off(p, b)) return true;
+            FactionHQ ours = SceneSingleton<DynamicMap>.i.HQ;
+            if (p.Laser && ours != null && !ours.IsTargetLased(u)) return true;
             Type type = u.definition.GetType();
             foreach (TargetListSelector_ToggleButton b in t.toggleUnitTypesItems) if (Off(p, b) && b.listUnitTypes.Any(d => d != null && d.GetType() == type)) return true;
             foreach (TargetListSelector_ToggleButton b in t.toggleVehicleTypesItems) if (Off(p, b) && b.listDefinitions.Contains(u.definition)) return true;
@@ -166,9 +177,11 @@ namespace GamepadOverhaul
         internal static void Press(Preset of)
         {
             TargetListSelector t = SceneSingleton<TargetListSelector>.i;
-            if (t.toggleFollowHUD.status) t.toggleFollowHUD.Set(false);
-            foreach (KeyValuePair<TargetListSelector_ToggleButton, bool> b in Make(of).On) if (b.Key.status != b.Value) b.Key.Set(b.Value);
-            if (t.toggleLaser.status) t.toggleLaser.Set(false);
+            Plan p = Make(of);
+            if (p.Hud) t.toggleFollowHUD.Set(true);            // the game sets the others itself, now and whenever the mode changes
+            else if (t.toggleFollowHUD.status) t.toggleFollowHUD.Set(false);
+            if (!p.Hud) foreach (KeyValuePair<TargetListSelector_ToggleButton, bool> b in p.On) if (b.Key.status != b.Value) b.Key.Set(b.Value);
+            if (t.toggleLaser.status != p.Laser) t.toggleLaser.Set(p.Laser);
             checkAt = 0f;
         }
 
@@ -215,12 +228,17 @@ namespace GamepadOverhaul
             checkAt = Time.unscaledTime + 0.3f;
             now = null; Place = 0;
             bool all = Buttons(t).All(b => b.status);
-            if (all && !t.toggleLaser.status) return null;
+            bool laser = t.toggleLaser.status, follow = t.toggleFollowHUD.status;
+            if (all && !laser && !follow) return null;
             Remember(t);
             Place = -1;
-            if (t.toggleFollowHUD.status) return now = "HUD MODE";
-            if (t.toggleLaser.status) return now = all ? "LASED ONLY" : Custom;
-            for (int i = 1; i < Wheel.Count; i++) if (Make(Wheel[i]).On.All(b => b.Key.status == b.Value)) { Place = i; return now = Wheel[i].Name; }
+            for (int i = 1; i < Wheel.Count; i++)
+            {
+                Plan p = Make(Wheel[i]);
+                if (p.Laser == laser && p.Hud == follow && (follow || p.On.All(b => b.Key.status == b.Value))) { Place = i; return now = Wheel[i].Name; }
+            }
+            if (follow) return now = "HUD MODE";
+            if (laser && all) return now = "LASED ONLY";
             return now = Custom;
         }
     }

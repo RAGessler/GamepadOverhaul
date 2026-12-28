@@ -44,21 +44,37 @@ namespace GamepadOverhaul
         }
         // The game's filter buttons, as they are written on them.
         public static readonly string[] Sides = { "ENEMY", "FRIENDLY" }, Types = { "AIR", "BLD", "GND", "MSL", "SHP" }, Kinds = { "LCV", "TRUCK", "UGV", "AFV", "MBT", "ART", "AAA", "IR SAM", "R SAM", "RDR" };
+        // LASER lets through only what is lased, on top of the others. HUD sets all the others itself, by the HUD mode there is.
+        public const string Laser = "LASER", Hud = "HUD";
+        private static readonly string[] Modes = { Laser, Hud };
+        private static bool In(string[] on, string b) { return Array.IndexOf(on, b) >= 0; }
         private static string[] Those(string[] of, string[] on) { return Array.FindAll(of, b => Array.IndexOf(on, b) >= 0); }
         // Whether a button is lit for a filter. No kind of vehicle named means all of them, as long as there are vehicles.
         public static bool Lit(string[] on, string button)
         {
+            if (In(on, Hud) && !In(Modes, button)) return false;
             if (Array.IndexOf(Kinds, button) < 0) return Array.IndexOf(on, button) >= 0;
             if (Array.IndexOf(on, "GND") < 0) return false;
-            return Array.IndexOf(on, button) >= 0 || Array.TrueForAll(on, b => Array.IndexOf(Sides, b) >= 0 || Array.IndexOf(Types, b) >= 0);
+            return Array.IndexOf(on, button) >= 0 || Array.TrueForAll(on, b => In(Sides, b) || In(Types, b) || In(Modes, b));
         }
         // The filter after one of its buttons is pressed. Vehicles and their kinds go together, and one side is always on.
         public static string[] Toggle(string[] on, string button)
         {
             var lit = new System.Collections.Generic.List<string>();
-            foreach (string[] set in new[] { Sides, Types, Kinds }) foreach (string b in set) if (Lit(on, b)) lit.Add(b);
+            foreach (string[] set in new[] { Sides, Types, Kinds, Modes }) foreach (string b in set) if (Lit(on, b)) lit.Add(b);
             bool now = !lit.Remove(button);
             if (now) lit.Add(button);
+            if (button == Hud)
+            {
+                lit.RemoveAll(b => b != Laser && b != Hud);
+                if (!now) { lit.Add(Sides[0]); lit.AddRange(Types); lit.AddRange(Kinds); }
+            }
+            else if (button != Laser && lit.Remove(Hud))
+            {
+                // From following the HUD back to a filter of its own, which starts with what was pressed.
+                if (In(Sides, button)) { lit.AddRange(Types); lit.AddRange(Kinds); }
+                else lit.Add(Sides[0]);
+            }
             if (button == "GND") { lit.RemoveAll(b => Array.IndexOf(Kinds, b) >= 0); if (now) lit.AddRange(Kinds); }
             else if (Array.IndexOf(Kinds, button) >= 0)
             {
@@ -70,6 +86,7 @@ namespace GamepadOverhaul
             var to = new System.Collections.Generic.List<string>(Those(Sides, all));
             to.AddRange(Those(Types, all));
             if (kinds.Length < Kinds.Length) to.AddRange(kinds);
+            to.AddRange(Those(Modes, all));
             return to.ToArray();
         }
         // As it is written in the file. One that is the same as a usual one has its name.
@@ -81,12 +98,12 @@ namespace GamepadOverhaul
                 if (u.Length == on.Length + 1 && Array.TrueForAll(on, b => Array.IndexOf(u, b, 1) >= 0)) return line;
             }
             string[] kinds = Those(Kinds, on);
-            return Called(Array.IndexOf(on, Sides[0]) >= 0, Array.IndexOf(on, Sides[1]) >= 0, Those(Types, on), kinds.Length == 0 ? null : kinds) + ": " + string.Join(", ", on);
+            return (In(on, Laser) ? "LASED " : "") + (In(on, Hud) ? "HUD MODE" : Called(In(on, Sides[0]), In(on, Sides[1]), Those(Types, on), kinds.Length == 0 ? null : kinds)) + ": " + string.Join(", ", on);
         }
         // A picture of the game's by a shorter name, as it is written in the file: hudIcon_sam_friendly is sam.
         public static string Short0(string sprite) { return sprite.Replace("hudIcon_", "").Replace("_friendly", "").Replace("Icon", "").Replace('_', ' ').ToLowerInvariant(); }
         // One word to a line, or one thing to a line where there are several.
-        public static string Lines(string name) { return name.Contains(", ") ? name.Replace(", ", "\n").Replace("FRIENDLY ", "FRIENDLY\n") : name.Replace(' ', '\n'); }
+        public static string Lines(string name) { return name.Contains(", ") ? name.Replace(", ", "\n").Replace("LASED ", "LASED\n").Replace("FRIENDLY ", "FRIENDLY\n") : name.Replace(' ', '\n'); }
 
         // Where the wheel is, from the middle: -1 to 1 for edge to edge. 0.8 is where the game's own wheel opens on any
         // width of screen, the rest goes on from there to the edge.

@@ -30,7 +30,7 @@ namespace GamepadOverhaul
             WheelUp = Config.Bind("Filter wheel", "Vertical", 0f, new ConfigDescription("The same from bottom (-1) to top (1).", new AcceptableValueRange<float>(-1f, 1f)));
             for (int i = 0; i < Presets.Length; i++)
             {
-                Presets[i] = Config.Bind("Filter wheel", "Slice" + (i + 2), i < Filters.Usual.Length ? Filters.Usual[i] : "", (i < Filters.Usual.Length ? "" : "One more, if you want it. Empty: not there. ") + "Clockwise, the first one is always ALL. A name, a colon and the game's filter buttons that are on: ENEMY, FRIENDLY, AIR, BLD, GND, MSL, SHP, and for vehicles LCV, TRUCK, UGV, AFV, MBT, ART, AAA, IR SAM, R SAM, RDR. No kind of vehicle named: all of them. In the game: Settings, Gamepad, Filter Wheel Presets.");
+                Presets[i] = Config.Bind("Filter wheel", "Slice" + (i + 2), i < Filters.Usual.Length ? Filters.Usual[i] : "", (i < Filters.Usual.Length ? "" : "One more, if you want it. Empty: not there. ") + "Clockwise, the first one is always ALL. A name, a colon and the game's filter buttons that are on: ENEMY, FRIENDLY, AIR, BLD, GND, MSL, SHP, and for vehicles LCV, TRUCK, UGV, AFV, MBT, ART, AAA, IR SAM, R SAM, RDR. No kind of vehicle named: all of them. LASER: only what is lased. HUD: as the HUD mode has it, whatever else is named. In the game: Settings, Gamepad, Filter Wheel Presets.");
                 Icons[i] = Config.Bind("Filter wheel", "Slice" + (i + 2) + "Icon", Filters.Auto, "Its picture. auto: by what it lets through. name: its name instead. Or one of: " + string.Join(", ", Array.ConvertAll(Filters.Pictures, Logic.Short0)) + ".");
             }
             for (int i = 0; i < Presets.Length; i++)

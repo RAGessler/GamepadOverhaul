@@ -197,6 +197,8 @@ namespace GamepadOverhaul
             Grid(button, r, Logic.Types, typeNames, ref y);
             Heading(title, r, "GROUND VEHICLES", y - 6f); y -= 40f;
             Grid(button, r, Logic.Kinds, Logic.Kinds, ref y);
+            Heading(title, r, "MODE", y - 6f); y -= 40f;
+            Grid(button, r, new[] { Logic.Laser, Logic.Hud }, new[] { "Lased Only", "Follow HUD" }, ref y);
         }
         private static void IconPage(Transform panel, Transform title, GameObject button)
         {
@@ -299,7 +301,7 @@ namespace GamepadOverhaul
                 if (dial == null || drawn != Filters.Changes) { Empty(wheel); dial = new Screens.Dial(wheel); drawn = Filters.Changes; }
                 dial.Paint(Filters.Wheel.FindIndex(p => p.Slot == slot), -1, Color.clear);
             });
-            foreach (string one in Logic.Sides.Concat(Logic.Types).Concat(Logic.Kinds))
+            foreach (string one in Logic.Sides.Concat(Logic.Types).Concat(Logic.Kinds).Concat(new[] { Logic.Laser, Logic.Hud }))
             {
                 string which = one;
                 Button k = Knob(on, "Filter " + which, delegate { Filters.Change(slot, which); draw(); });
