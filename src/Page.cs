@@ -105,7 +105,10 @@ namespace GamepadOverhaul
                 Empty(a); Empty(b);
                 Transform a2 = Object.Instantiate(a.gameObject, a.parent).transform, b2 = Object.Instantiate(b.gameObject, b.parent).transform;
                 a2.name = Mine + "SlicePanel"; b2.name = Mine + "ButtonPanel";
+                Transform c2 = Object.Instantiate(b.gameObject, b.parent).transform;
+                c2.name = Mine + "IconPanel";
                 Presets(a2, b2, title, button);
+                IconPage(c2, title, button);
                 Fill(a, "MAP AND TARGETING", left, title, bar, tick);
                 Fill(b, "CONTROLLER SETTINGS", right, title, bar, tick);
                 Part(top, "UnitsHeader").GetComponent<TMP_Text>().text = "GAMEPAD OVERHAUL " + Plugin.Version;
@@ -186,6 +189,7 @@ namespace GamepadOverhaul
             dial.transform.SetParent(l, false);
             Put(dial, 138f, -62f - 62f * 3f - 21f, 0f, 0f);
             dial.transform.localScale = Vector3.one * 0.9f;
+            Press(button, l, "Icon", "Change Icon", 138f, -452f, 250f, 42f);
             Heading(title, r, "SIDE", -12f);
             float y = -46f;
             Grid(button, r, Logic.Sides, new[] { "Enemy", "Friendly" }, ref y);
@@ -193,6 +197,15 @@ namespace GamepadOverhaul
             Grid(button, r, Logic.Types, typeNames, ref y);
             Heading(title, r, "GROUND VEHICLES", y - 6f); y -= 40f;
             Grid(button, r, Logic.Kinds, Logic.Kinds, ref y);
+        }
+        private static void IconPage(Transform panel, Transform title, GameObject button)
+        {
+            Transform on = Board(panel, "Icons");
+            Heading(title, on, "SLICE ICON", -12f);
+            Press(button, on, "Icon " + Filters.Auto, "Auto", -134f, -46f, 256f, 42f);
+            Press(button, on, "Icon " + Filters.ByName, "Name", 134f, -46f, 256f, 42f);
+            for (int i = 0; i < Filters.Pictures.Length; i++) Press(button, on, "Icon " + Logic.Short0(Filters.Pictures[i]), "", -223.5f + i % 6 * 89.4f, -104f - i / 6 * 76f, 78f, 66f);
+            Press(button, on, "Filters", "Back to Filters", 0f, -104f - (Filters.Pictures.Length + 5) / 6 * 76f - 10f, 256f, 42f);
         }
         private static void Grid(GameObject button, Transform on, string[] which, string[] says, ref float y)
         {
@@ -217,8 +230,11 @@ namespace GamepadOverhaul
             slot = 0;
             var paint = new List<Action>();
             Action draw = delegate { foreach (Action p in paint) p(); };
+            GameObject iconPanel = Part(on.transform, Mine + "IconPanel").gameObject;
+            Action<bool> choose = delegate(bool to) { iconPanel.SetActive(to); filters[1].SetActive(!to); };
             Action<bool> turn = delegate(bool to)
             {
+                iconPanel.SetActive(false);
                 foreach (GameObject g in settings) g.SetActive(!to);
                 foreach (GameObject g in filters) g.SetActive(to);
                 head.text = to ? "FILTER WHEEL PRESETS" : title;
@@ -226,6 +242,23 @@ namespace GamepadOverhaul
             };
             Knob(on, "Presets", delegate { turn(true); });
             Knob(on, "Leave", delegate { turn(false); });
+            Material light = Screens.Additive;
+            foreach (string one in new[] { Filters.Auto, Filters.ByName }.Concat(Filters.Pictures))
+            {
+                string which = Logic.Short0(one);
+                Button k = Knob(on, "Icon " + which, delegate { Plugin.Icons[slot].Value = which; draw(); });
+                Sprite s = one == which ? null : Filters.Picture(one);
+                if (s != null)
+                {
+                    Image i = Screens.Picture(k.transform, new Color(0.9f, 0.9f, 0.9f));
+                    i.sprite = s; i.preserveAspect = true;
+                    if (light != null) i.material = light;
+                    i.rectTransform.sizeDelta = new Vector2(52f, 52f);
+                }
+                paint.Add(delegate { k.targetGraphic.color = Filters.IconOf(slot) == which ? lit : dull; });
+            }
+            Knob(on, "Icon", delegate { choose(true); Menus.Onto(Part(on.transform, Mine + "Icon " + Filters.IconOf(slot)).gameObject); });
+            Knob(on, "Filters", delegate { choose(false); });
             var places = new List<Button>();
             GameObject leave = Part(on.transform, Mine + "Leave").gameObject, add = Knob(on, "Add", delegate
             {
@@ -345,7 +378,7 @@ namespace GamepadOverhaul
                 if (Time.unscaledTime > sure) { sure = Time.unscaledTime + 4f; again.text = "Press Again to Confirm"; return; }
                 sure = 0f;
                 foreach (Row row in Rows) Set(row, row.Entry.DefaultValue);
-                foreach (ConfigEntry<string> p in Plugin.Presets) p.Value = (string)p.DefaultValue;
+                foreach (ConfigEntry<string> p in Plugin.Presets.Concat(Plugin.Icons)) p.Value = (string)p.DefaultValue;
                 placed = -9f;
             });
             UsePresets(on);

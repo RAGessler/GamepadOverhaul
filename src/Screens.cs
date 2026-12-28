@@ -96,6 +96,7 @@ namespace GamepadOverhaul
         }
 
         // The wheel itself, in flight, on the map and beside the slices in the settings.
+        internal static Material Additive { get { return Resources.FindObjectsOfTypeAll<Material>().FirstOrDefault(m => m.name == "additive_masked"); } }
         internal sealed class Dial
         {
             private readonly List<Image> slices = new List<Image>();
@@ -110,7 +111,7 @@ namespace GamepadOverhaul
                 GameObject action = game == null ? null : HarmonyLib.AccessTools.Field(typeof(RadialMenuMain), "actionPrefab").GetValue(game) as GameObject;
                 Image like = action == null ? null : action.GetComponent<Image>();
                 // The main menu has the pictures, but neither the ring nor the material.
-                Material light = like != null ? like.material : Resources.FindObjectsOfTypeAll<Material>().FirstOrDefault(m => m.name == "additive_masked");
+                Material light = like != null ? like.material : Additive;
                 Image under0 = Picture(w, Dark);
                 under0.sprite = disc != null ? disc.sprite : Round(false);
                 under0.rectTransform.sizeDelta = Vector2.one * Ring;

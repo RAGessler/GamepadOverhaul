@@ -83,6 +83,8 @@ namespace GamepadOverhaul
             string[] kinds = Those(Kinds, on);
             return Called(Array.IndexOf(on, Sides[0]) >= 0, Array.IndexOf(on, Sides[1]) >= 0, Those(Types, on), kinds.Length == 0 ? null : kinds) + ": " + string.Join(", ", on);
         }
+        // A picture of the game's by a shorter name, as it is written in the file: hudIcon_sam_friendly is sam.
+        public static string Short0(string sprite) { return sprite.Replace("hudIcon_", "").Replace("_friendly", "").Replace("Icon", "").Replace('_', ' ').ToLowerInvariant(); }
         // One word to a line, or one thing to a line where there are several.
         public static string Lines(string name) { return name.Contains(", ") ? name.Replace(", ", "\n").Replace("FRIENDLY ", "FRIENDLY\n") : name.Replace(' ', '\n'); }
 

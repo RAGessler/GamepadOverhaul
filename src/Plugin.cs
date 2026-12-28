@@ -16,7 +16,7 @@ namespace GamepadOverhaul
         internal static ConfigEntry<PadLook> Look;
         internal static ConfigEntry<NintendoButtons> Places;
         internal static ConfigEntry<float> TextSize, MapSpeed, MapSlow, MapSnap, LookSlow, LookSnap, WheelAcross, WheelUp;
-        internal static readonly ConfigEntry<string>[] Presets = new ConfigEntry<string>[Filters.Usual.Length + Filters.Most];
+        internal static readonly ConfigEntry<string>[] Presets = new ConfigEntry<string>[Filters.Usual.Length + Filters.Most], Icons = new ConfigEntry<string>[Filters.Usual.Length + Filters.Most];
 
         private void Awake()
         {
@@ -31,7 +31,12 @@ namespace GamepadOverhaul
             for (int i = 0; i < Presets.Length; i++)
             {
                 Presets[i] = Config.Bind("Filter wheel", "Slice" + (i + 2), i < Filters.Usual.Length ? Filters.Usual[i] : "", (i < Filters.Usual.Length ? "" : "One more, if you want it. Empty: not there. ") + "Clockwise, the first one is always ALL. A name, a colon and the game's filter buttons that are on: ENEMY, FRIENDLY, AIR, BLD, GND, MSL, SHP, and for vehicles LCV, TRUCK, UGV, AFV, MBT, ART, AAA, IR SAM, R SAM, RDR. No kind of vehicle named: all of them. In the game: Settings, Gamepad, Filter Wheel Presets.");
+                Icons[i] = Config.Bind("Filter wheel", "Slice" + (i + 2) + "Icon", Filters.Auto, "Its picture. auto: by what it lets through. name: its name instead. Or one of: " + string.Join(", ", Array.ConvertAll(Filters.Pictures, Logic.Short0)) + ".");
+            }
+            for (int i = 0; i < Presets.Length; i++)
+            {
                 Presets[i].SettingChanged += delegate { Filters.Load(); };
+                Icons[i].SettingChanged += delegate { Filters.Load(); };
             }
             Filters.Load();
             NozzlesOn = Config.Bind("Cockpit view", "NozzlesOnRightStick", true, "Aircraft with nozzles or wings that turn: hold the right stick in, and the throttle buttons turn them. The buttons themselves are set in the game, under Settings, Controls, Gamepad Overhaul.");

@@ -50,7 +50,7 @@ Stick and countermeasures keep working with the map open. The trigger does not: 
 
 - The filter wheel: hold D-pad up, in flight or on the map, point with the right stick, let go of the D-pad to set. Letting go without pointing cancels, and in flight B does too.
 - Clockwise from the top, unless you change them: All, Air defence, Vehicles, Aircraft, Buildings, Ships. All but the first are enemies only. It is meant for a quick change in flight; anything finer is set with the game's own filter buttons beside the map.
-- **Your own filters on the wheel:** Settings, Gamepad, *Filter Wheel Presets*. Pick a slice on the left and switch the game's filter buttons on the right on or off. The wheel beside the slices shows how it will look. Every slice but All can be changed, and up to two can be added. A slice is named after what it lets through, such as "AAA, R SAM". *Reset Slice* brings back the usual one, *Remove Slice* takes away one you added.
+- **Your own filters on the wheel:** Settings, Gamepad, *Filter Wheel Presets*. Pick a slice on the left and switch the game's filter buttons on the right on or off. The wheel beside the slices shows how it will look. Every slice but All can be changed, and up to two can be added. *Change Icon* gives the slice another of the game's icons, or its name instead of one. A slice is named after what it lets through, such as "AAA, R SAM". *Reset Slice* brings back the usual one, *Remove Slice* takes away one you added.
 - **Place of the wheel in flight:** Settings, Gamepad, *Filter Wheel Horizontal* and *Vertical*. In a mission the wheel shows where it goes while you set it. On the map it opens at the crosshair.
 - To switch a filter off in flight, hold D-pad up, push the right stick up to All and let go. If you put the filter wheel on a button that has nothing of the game's, a tap on it goes from the filter to All and back to the last filter.
 - Filters press the game's own filter buttons. They decide what can be targeted, on the map and in the cockpit view, and the game drops targets a filter hides. Which symbols the HUD draws is up to the game's HUD mode, not to these filters.
@@ -124,6 +124,7 @@ The same settings and a few more are in `BepInEx/config/ragessler.gamepadoverhau
 | `FilterWheel`, `NozzlesOnRightStick` | true | The filter wheel in flight, and nozzles on the right stick |
 | `Horizontal`, `Vertical` | 0.8, 0 | Where the filter wheel opens in flight, from -1 (left, bottom) to 1 (right, top) |
 | `Slice2` to `Slice8` | | The filters on the wheel, clockwise after All, the last two empty unless you add them: a name of your choice, a colon, and the game's buttons that are on, such as `SAMS: ENEMY, GND, IR SAM, R SAM`. With no kind of vehicle named, all of them are on |
+| `Slice2Icon` to `Slice8Icon` | auto | Their icons: `auto`, `name` or one of the names listed in the file |
 | `ShowButtonHints` | true | What the buttons do, on the map and in the menus |
 | `TextSize` | 1 | Size of the mod's text |
 

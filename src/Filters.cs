@@ -15,6 +15,7 @@ namespace GamepadOverhaul
         {
             internal string Name;
             internal int Slot = -1;                     // which of the settings it is, none for everything
+            internal string Icon;                       // the player's choice: Auto, Name or one of the pictures
             internal string[] On;                       // null: everything
             internal bool Has(string button) { return On == null || Array.IndexOf(On, button) >= 0; }
         }
@@ -41,7 +42,7 @@ namespace GamepadOverhaul
                     continue;
                 }
                 if (p == null) { Plugin.Log.LogWarning("Filter wheel: cannot read \"" + Plugin.Presets[i].Value + "\", so the usual one is used"); p = Logic.Read(Usual[i]); }
-                Wheel.Add(new Preset { Slot = i, Name = p[0], On = p.Skip(1).ToArray() });
+                Wheel.Add(new Preset { Slot = i, Icon = Plugin.Icons[i].Value.Trim().ToLowerInvariant(), Name = p[0], On = p.Skip(1).ToArray() });
             }
             Changes++; checkAt = 0f;
         }
@@ -52,7 +53,9 @@ namespace GamepadOverhaul
         // pictures but not the buttons. Null where there is more than one thing.
         internal static Sprite Icon(Preset p)
         {
-            if (p.On == null) return null;
+            if (p.On == null || p.Icon == ByName) return null;
+            string own = Pictures.FirstOrDefault(x => Logic.Short0(x) == p.Icon);
+            if (own != null) return Picture(own);
             string[] types = Logic.Types.Where(b => Logic.Lit(p.On, b)).ToArray(), kinds = Logic.Kinds.Where(b => Logic.Lit(p.On, b)).ToArray();
             if (types.Length != 1) return null;
             switch (types[0] != "GND" || kinds.Length == Logic.Kinds.Length ? types[0] : p.Name == AirDefences ? "R SAM" : kinds.Length == 1 ? kinds[0] : "")
@@ -72,8 +75,19 @@ namespace GamepadOverhaul
                 default: return null;
             }
         }
+        internal const string Auto = "auto", ByName = "name";
+        // What the player can choose from, all of them the game's.
+        internal static readonly string[] Pictures =
+        {
+            "aircraftIcon", "tankIcon", "buildingIcon", "shipIcon", "hudIcon_carrier_friendly", "airbaseIcon",
+            "hudIcon_sam_friendly", "hudIcon_aaa_friendly", "hudIcon_radar_friendly", "hudIcon_armor_friendly", "hudIcon_APC_tracked_friendly", "hudIcon_IFV_tracked_friendly",
+            "hudIcon_recon_friendly", "hudIcon_lightAT_friendly", "hudIcon_art_friendly", "hudIcon_MobileArt_friendly", "hudIcon_MobileMLRS_friendly", "hudIcon_tbm_friendly",
+            "hudIcon_supply_friendly", "hudIcon_fuel_friendly", "hudIcon_ammo_friendly", "hudIcon_CEV_friendly", "hudIcon_firecontrol_friendly", "hudIcon_missile",
+            "hudIcon_nuke", "hudIcon_parachute_friendly", "baseIcon", "jammingIcon", "hudIcon_APC_wheeled_friendly", "hudIcon_waypoint"
+        };
+        internal static string IconOf(int slot) { Preset p = Wheel.FirstOrDefault(x => x.Slot == slot); return p == null || (p.Icon != ByName && Pictures.All(x => Logic.Short0(x) != p.Icon)) ? Auto : p.Icon; }
         private static readonly Dictionary<string, Sprite> pictures = new Dictionary<string, Sprite>();
-        private static Sprite Picture(string name)
+        internal static Sprite Picture(string name)
         {
             Sprite s;
             if (pictures.TryGetValue(name, out s) && s != null) return s;
@@ -111,7 +125,7 @@ namespace GamepadOverhaul
             if (p != null) Plugin.Presets[slot].Value = Logic.Write(Logic.Toggle(p.On, button), Usual);
         }
         // Back to what it was, and one that was added goes.
-        internal static void Reset(int slot) { if (slot >= 0) Plugin.Presets[slot].Value = (string)Plugin.Presets[slot].DefaultValue; }
+        internal static void Reset(int slot) { if (slot < 0) return; Plugin.Icons[slot].Value = Auto; Plugin.Presets[slot].Value = (string)Plugin.Presets[slot].DefaultValue; }
         private static string[] On(IEnumerable<TargetListSelector_ToggleButton> of) { return of.Where(b => b.status).Select(Label).ToArray(); }
 
         // Whether it is buildings the player is after, however that was set.
