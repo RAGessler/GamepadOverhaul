@@ -82,6 +82,7 @@ namespace GamepadOverhaul
 
         // The game's own wheel once more: the same ring, colours and icons, in the same place on the screen in flight.
         private const float Ring = 312f;
+        private static int drawn;
         private static void BuildWheel()
         {
             RectTransform w = Holder("Wheel");
@@ -97,8 +98,9 @@ namespace GamepadOverhaul
             Image under0 = Picture(w, Dark);
             under0.sprite = disc == null ? null : disc.sprite;
             under0.rectTransform.sizeDelta = Vector2.one * Ring;
-            float each = 360f / Filters.Names.Length;
-            for (int i = 0; i < Filters.Names.Length; i++)
+            drawn = Filters.Changes;
+            float each = 360f / Filters.Wheel.Count;
+            for (int i = 0; i < Filters.Wheel.Count; i++)
             {
                 Image b = Picture(w, sliceOff);
                 b.sprite = ring == null ? null : ring.sprite;
@@ -108,11 +110,11 @@ namespace GamepadOverhaul
                 b.rectTransform.localEulerAngles = new Vector3(0f, 0f, (0.5f - i) * each - 0.6f);
                 slices.Add(b);
             }
-            for (int i = 0; i < Filters.Names.Length; i++)
+            for (int i = 0; i < Filters.Wheel.Count; i++)
             {
                 float a = i * each * Mathf.Deg2Rad;
                 Vector2 at = new Vector2(Mathf.Sin(a), Mathf.Cos(a)) * Ring * 0.345f;
-                Sprite s = Filters.Icon(Filters.Names[i]);
+                Sprite s = Filters.Icon(Filters.Wheel[i]);
                 if (s != null)
                 {
                     Image p = Picture(w, iconOff);
@@ -124,7 +126,7 @@ namespace GamepadOverhaul
                 else
                 {
                     TextMeshProUGUI t = Text(w, 24f / scale, new Vector2(0.5f, 0.5f), false);
-                    t.text = Filters.Names[i].Replace(' ', '\n'); t.rectTransform.anchoredPosition = at; t.rectTransform.sizeDelta = new Vector2(100f, 60f);
+                    t.text = Logic.Lines(Filters.Wheel[i].Name); t.rectTransform.anchoredPosition = at; t.rectTransform.sizeDelta = new Vector2(100f, 60f);
                     icons.Add(t);
                 }
             }
@@ -295,24 +297,32 @@ namespace GamepadOverhaul
 
         private static void DrawWheel(bool map, Color calm, Color warn)
         {
-            bool open = FilterWheel.Open;
+            if (drawn != Filters.Changes) { float seen = wheelFade.alpha; Object.Destroy(wheel); BuildWheel(); wheelFade.alpha = seen; }
+            // Also while its place is being set, but only with a game going on: the main menu has no wheel to take the parts from.
+            bool placing = Page.Placing && withHud && SceneSingleton<RadialMenuMain>.i != null, open = FilterWheel.Open || placing;
+            if (placing) map = false;
             // It comes and goes as the game's does.
             wheelFade.alpha = Mathf.Clamp01(wheelFade.alpha + (open ? 10f : -8f) * Time.unscaledDeltaTime);
             if (!open && (map || wheelFade.alpha <= 0f)) { wheelFade.alpha = 0f; if (wheel.activeSelf) wheel.SetActive(false); return; }
             if (!wheel.activeSelf) wheel.SetActive(true);
             if (!open) return;
             RectTransform w = (RectTransform)wheel.transform;
-            if (map) w.position = MapPad.Centre; else w.anchoredPosition = new Vector2(652f, 3f);
+            if (map) w.position = MapPad.Centre; else
+            {
+                float half = Ring / 2f * w.localScale.x;
+                Vector2 edge0 = ((RectTransform)root.transform).rect.size / 2f - new Vector2(half, half);
+                w.anchoredPosition = new Vector2(Logic.Across(Plugin.WheelAcross.Value, edge0.x), Plugin.WheelUp.Value * edge0.y + (Plugin.WheelUp.Value == 0f ? 3f : 0f));
+            }
             string set = Filters.Current() ?? Filters.Everything;
             for (int i = 0; i < slices.Count; i++)
             {
                 bool on = i == FilterWheel.Slice;
                 slices[i].color = on ? sliceOn : sliceOff;
-                icons[i].color = on ? iconOn : Filters.Names[i] == set ? warn : iconOff; // the one in force is the colour of the line that names it
+                icons[i].color = on ? iconOn : Filters.Wheel[i].Name == set ? warn : iconOff; // the one in force is the colour of the line that names it
             }
             int n = FilterWheel.Drops;
-            Put(middle, FilterWheel.Slice < 0 ? "FILTER" : Filters.Names[FilterWheel.Slice].Replace(' ', '\n'), FilterWheel.Slice < 0 ? iconOff : white);
-            Put(small, n == 0 ? null : "drops " + n, warn);
+            Put(middle, FilterWheel.Slice < 0 ? "FILTER" : Logic.Lines(Filters.Wheel[FilterWheel.Slice].Name), FilterWheel.Slice < 0 ? iconOff : white);
+            Put(small, FilterWheel.Kept ? "saved" : n == 0 ? null : "drops " + n, FilterWheel.Kept ? calm : warn);
         }
 
         private static List<Hint> OnMap(MapPad.State mode)
@@ -320,7 +330,12 @@ namespace GamepadOverhaul
             var h = new List<Hint>();
             Sprite cross = Pad.CrossPicture;
             if (mode == MapPad.State.Panels) { h.Add(new Hint("Move", cross, "D-PAD")); h.Add(new Hint("Press", Pad.Main)); h.Add(new Hint("Only this one", Pad.Main).Held()); h.Add(new Hint("Back", Pad.B)); return h; }
-            if (mode == MapPad.State.Wheel) return h; // it works as the game's own wheels do, which explain nothing either
+            if (mode == MapPad.State.Wheel)
+            {
+                // It works as the game's own wheels do, which explain nothing either. Only what those do not have: keeping a filter.
+                if (FilterWheel.Slice > 0 && Filters.Unknown) h.Add(new Hint("Save filter here", Pad.Main));
+                return h;
+            }
             bool orders = !MapPad.Choosing && MapPad.Commands;
             h.Add(new Hint(MapPad.Choosing ? (MapPad.Chosen(MapPad.Field) ? "Choose aircraft" : "Select airfield") : orders ? "Select" : "Target", Pad.Main));
             if (orders) { h.Add(new Hint("Send here", Pad.Second)); h.Add(new Hint("Halt / go on", Pad.Second).Held()); }

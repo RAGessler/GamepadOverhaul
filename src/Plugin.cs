@@ -15,7 +15,8 @@ namespace GamepadOverhaul
         internal static ConfigEntry<bool> FlightWheel, NozzlesOn, OrdersOn, MapOn, Hints, Closest, LookMark, MenusOn;
         internal static ConfigEntry<PadLook> Look;
         internal static ConfigEntry<NintendoButtons> Places;
-        internal static ConfigEntry<float> TextSize, MapSpeed, MapSlow, MapSnap, LookSlow, LookSnap;
+        internal static ConfigEntry<float> TextSize, MapSpeed, MapSlow, MapSnap, LookSlow, LookSnap, WheelAcross, WheelUp;
+        internal static readonly ConfigEntry<string>[] Presets = new ConfigEntry<string>[Filters.Usual.Length];
 
         private void Awake()
         {
@@ -25,6 +26,14 @@ namespace GamepadOverhaul
             MapSlow = Config.Bind("Map", "SlowOverUnits", 0.6f, new ConfigDescription("How much the map slows down when a unit is near the crosshair. 0 is off.", new AcceptableValueRange<float>(0f, 1f)));
             MapSnap = Config.Bind("Map", "SnapToUnits", 0.7f, new ConfigDescription("How strongly the crosshair is drawn to a unit once the stick is let go. 0 is off.", new AcceptableValueRange<float>(0f, 1.5f)));
             FlightWheel = Config.Bind("Cockpit view", "FilterWheel", true, "Hold D-pad up in flight for the filter wheel. A tap is still the next countermeasure.");
+            WheelAcross = Config.Bind("Filter wheel", "Horizontal", 0.8f, new ConfigDescription("Where the filter wheel opens in flight. -1 is the left edge, 0 the middle, 1 the right edge. On the map it is always at the crosshair.", new AcceptableValueRange<float>(-1f, 1f)));
+            WheelUp = Config.Bind("Filter wheel", "Vertical", 0f, new ConfigDescription("The same from bottom (-1) to top (1).", new AcceptableValueRange<float>(-1f, 1f)));
+            for (int i = 0; i < Presets.Length; i++)
+            {
+                Presets[i] = Config.Bind("Filter wheel", "Slice" + (i + 2), Filters.Usual[i], "Clockwise, the first one is always ALL. A name, a colon and the game's filter buttons that are on: ENEMY, FRIENDLY, AIR, BLD, GND, MSL, SHP, and for vehicles LCV, TRUCK, UGV, AFV, MBT, ART, AAA, IR SAM, R SAM, RDR. No kind of vehicle named: all of them. In the game: set the buttons beside the map, hold the filter wheel, point and press Select.");
+                Presets[i].SettingChanged += delegate { Filters.Load(); };
+            }
+            Filters.Load();
             NozzlesOn = Config.Bind("Cockpit view", "NozzlesOnRightStick", true, "Aircraft with nozzles or wings that turn: hold the right stick in, and the throttle buttons turn them. The buttons themselves are set in the game, under Settings, Controls, Gamepad Overhaul.");
             OrdersOn = Config.Bind("Map", "Orders", true, "With units of your own side selected, a button sends them to the crosshair, as a right click does, and halts them when held.");
             LookSlow = Config.Bind("Cockpit view", "SlowOverUnits", 0.6f, new ConfigDescription("How much the right stick slows down when a unit is near the middle of the view. 0 is off.", new AcceptableValueRange<float>(0f, 1f)));

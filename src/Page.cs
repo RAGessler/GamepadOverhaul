@@ -20,6 +20,7 @@ namespace GamepadOverhaul
             internal string Text;
             internal ConfigEntryBase Entry;
             internal float Least, Most;                 // for a slider in steps of five percent
+            internal Func<float, string> Says = Logic.Percent;
             internal bool Look;                         // for the one that goes through the kinds of controller
             internal bool Ticks { get { return Entry is ConfigEntry<bool> || Entry is ConfigEntry<NintendoButtons>; } }
             internal string Name { get { return "GamepadOverhaul " + Entry.Definition.Section + " " + Entry.Definition.Key; } }
@@ -40,7 +41,10 @@ namespace GamepadOverhaul
             {
                 new Row { Text = "Button Icons", Entry = Plugin.Look, Look = true }, Tick("Swap A/B and X/Y (Nintendo)", Plugin.Places),
                 Tick("Show Button Prompts", Plugin.Hints), Share("Text Scaling", Plugin.TextSize, 0.6f, 2.5f),
-                Tick("In-Flight Filter Wheel", Plugin.FlightWheel), Tick("Right Stick Nozzle Control", Plugin.NozzlesOn), Tick("Map Unit Orders", Plugin.OrdersOn)
+                Tick("In-Flight Filter Wheel", Plugin.FlightWheel),
+                new Row { Text = "Filter Wheel Horizontal", Entry = Plugin.WheelAcross, Least = -1f, Most = 1f, Says = v => Logic.Side(v, "Left", "Right") },
+                new Row { Text = "Filter Wheel Vertical", Entry = Plugin.WheelUp, Least = -1f, Most = 1f, Says = v => Logic.Side(v, "Down", "Up") },
+                Tick("Right Stick Nozzle Control", Plugin.NozzlesOn), Tick("Map Unit Orders", Plugin.OrdersOn)
             };
         }
 
@@ -48,6 +52,8 @@ namespace GamepadOverhaul
         private static GameObject open;
         private static readonly Dictionary<Row, Action> show = new Dictionary<Row, Action>();
         private static bool showing;
+        private static float placed = -9f;
+        internal static bool Placing { get { return open != null && Time.unscaledTime < placed + 2f; } } // the wheel shows where it goes
         private static float unsaved = -1f, sure, nextLook;
         private static TMP_Text again;
 
@@ -178,7 +184,7 @@ namespace GamepadOverhaul
                 show[row] = delegate
                 {
                     s.value = row.Look ? (int)Plugin.Look.Value : Steps(((ConfigEntry<float>)row.Entry).Value);
-                    says.text = row.Look ? Logic.Called(Plugin.Look.Value, Kind.Now) : Logic.Percent(((ConfigEntry<float>)row.Entry).Value);
+                    says.text = row.Look ? Logic.Called(Plugin.Look.Value, Kind.Now) : row.Says(((ConfigEntry<float>)row.Entry).Value);
                 };
                 s.onValueChanged.AddListener(v => { if (!showing) Set(row, row.Look ? (object)(PadLook)(int)v : v / 20f); });
             }
@@ -191,6 +197,8 @@ namespace GamepadOverhaul
                 if (Time.unscaledTime > sure) { sure = Time.unscaledTime + 4f; again.text = "Press Again to Confirm"; return; }
                 sure = 0f;
                 foreach (Row row in Rows) Set(row, row.Entry.DefaultValue);
+                foreach (ConfigEntry<string> p in Plugin.Presets) p.Value = (string)p.DefaultValue;
+                placed = -9f;
             });
             Show();
         }
@@ -211,6 +219,7 @@ namespace GamepadOverhaul
             try { row.Entry.BoxedValue = to; }
             finally { file.SaveOnConfigSet = each; }
             unsaved = Time.unscaledTime;
+            if (row.Entry == Plugin.WheelAcross || row.Entry == Plugin.WheelUp) placed = Time.unscaledTime;
             if (row.Look || row.Entry == Plugin.Places) Kind.Again();
             Show();
         }

@@ -14,15 +14,24 @@ namespace GamepadOverhaul
         private static bool ready, was;        // ready: the stick is not just left over from looking around
 
         internal static bool Open { get { return Flying || MapPad.Mode == MapPad.State.Wheel; } }
-        internal static void Clear() { Slice = -1; Drops = 0; }
+        internal static bool Kept;             // the filter in force was just put in the place pointed at
+        internal static void Clear() { Slice = -1; Drops = 0; Kept = false; }
 
         // Letting go of the stick keeps the choice.
         internal static void Point()
         {
-            int s = Logic.Slice(Pad.Look.x, Pad.Look.y, Filters.Names.Length, 0.45f);
-            if (s >= 0 && s != Slice) { Slice = s; Drops = Filters.Drops(Filters.Names[s]); }
+            int s = Logic.Slice(Pad.Look.x, Pad.Look.y, Filters.Wheel.Count, 0.45f);
+            if (s >= 0 && s != Slice) { Slice = s; Drops = Filters.Drops(Filters.Wheel[s]); Kept = false; }
         }
-        internal static void Set() { if (Slice >= 0) Filters.Apply(Filters.Names[Slice]); Clear(); }
+        internal static void Set() { if (Slice >= 0) Filters.Press(Filters.Wheel[Slice]); Clear(); }
+
+        // Only on the map, where the game's own filter buttons are: what they are set to now goes to the place pointed at.
+        internal static void Keep()
+        {
+            if (Slice < 1 || !Filters.CanKeep) return;
+            Filters.Keep(Slice);
+            Drops = 0; Kept = true;
+        }
 
         internal static void Tick()
         {

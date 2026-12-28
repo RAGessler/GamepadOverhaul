@@ -16,6 +16,43 @@ namespace GamepadOverhaul
             return (int)Math.Floor((((angle + each / 2) % 360.0) + 360.0) % 360.0 / each) % count;
         }
 
+        // ---- the filters on the wheel, written as "NAME: BUTTON, BUTTON" ----
+
+        private static string Plain(string s) { return string.Join(" ", (s ?? "").Split(new[] { ' ', '\n', '\r', '\t', '_' }, StringSplitOptions.RemoveEmptyEntries)).ToUpperInvariant(); }
+        // The name and then the buttons, as they are written in the game. Null when it cannot be read.
+        public static string[] Read(string line)
+        {
+            int at = (line ?? "").IndexOf(':');
+            if (at < 1) return null;
+            string name = Plain(line.Substring(0, at).Replace(",", ", "));
+            var all = new System.Collections.Generic.List<string> { name };
+            foreach (string part in line.Substring(at + 1).Split(',')) if (Plain(part) != "") all.Add(Plain(part));
+            return name == "" || all.Count < 2 ? null : all.ToArray();
+        }
+        public static string Button(string label) { return Plain(label); }
+
+        // A name for a filter put together by the player: what it lets through, on two lines at most.
+        public static string Called(bool enemy, bool friendly, string[] types, string[] kinds)
+        {
+            var parts = new System.Collections.Generic.List<string>();
+            foreach (string t in types) if (t != "GND" || kinds == null) parts.Add(t);
+            if (kinds != null && Array.IndexOf(types, "GND") >= 0) parts.AddRange(kinds);
+            string side = enemy == friendly ? (enemy ? "ANY " : "NO SIDE ") : enemy ? "" : "FRIENDLY ";
+            if (parts.Count == 0) return "NOTHING";
+            return side + parts[0] + (parts.Count == 1 ? "" : parts.Count == 2 ? ", " + parts[1] : ", +" + (parts.Count - 1));
+        }
+        // One word to a line, or one thing to a line where there are several.
+        public static string Lines(string name) { return name.Contains(", ") ? name.Replace(", ", "\n") : name.Replace(' ', '\n'); }
+
+        // Where the wheel is, from the middle: -1 to 1 for edge to edge. 0.8 is where the game's own wheel opens on any
+        // width of screen, the rest goes on from there to the edge.
+        public static float Across(float share, float edge)
+        {
+            float far = Math.Abs(share), x = far <= 0.8f ? far * 815f : 652f + (edge - 652f) * (far - 0.8f) / 0.2f;
+            return Math.Sign(share) * Math.Max(0f, Math.Min(x, edge));
+        }
+        public static string Side(float share, string less, string more) { int p = (int)Math.Round(share * 100f); return p == 0 ? "Center" : Math.Abs(p) + "% " + (p < 0 ? less : more); }
+
         // Stick to speed: fine near the middle, full at the edge.
         public static void Curve(ref float x, ref float y, float dead)
         {

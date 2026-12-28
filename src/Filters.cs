@@ -9,40 +9,97 @@ namespace GamepadOverhaul
     internal static class Filters
     {
         internal const string Everything = "ALL", AirDefences = "AIR DEFENCE";
-        // Clockwise from the top. The two that are needed in a hurry are straight up and straight down.
-        internal static readonly string[] Names = { Everything, AirDefences, "VEHICLES", "AIRCRAFT", "BUILDINGS", "SHIPS" };
 
-        // The game's own picture for it, from its panels beside the map. Null where it has none.
-        internal static Sprite Icon(string name)
+        // One place on the wheel: a name and the buttons of the game that are on. No kind of vehicle named: all of them.
+        internal sealed class Preset
+        {
+            internal string Name;
+            internal string[] On;                       // null: everything
+            internal bool Has(string button) { return On == null || Array.IndexOf(On, button) >= 0; }
+        }
+        // Clockwise from the top. The first is always everything, so there is a way out of any filter.
+        // The Hexhound SAM is a UGV to the game, and its button takes all of those or none, so the other UGVs come along.
+        // Emplacements and radar stations are buildings. Those stay out: every hangar would come with them.
+        internal static readonly string[] Usual =
+        {
+            AirDefences + ": ENEMY, GND, UGV, AAA, IR SAM, R SAM, RDR", "VEHICLES: ENEMY, GND", "AIRCRAFT: ENEMY, AIR", "BUILDINGS: ENEMY, BLD", "SHIPS: ENEMY, SHP"
+        };
+        internal static readonly List<Preset> Wheel = new List<Preset>();
+        internal static int Changes;                    // goes up when the wheel has to be drawn anew
+        internal static void Load()
+        {
+            Wheel.Clear();
+            Wheel.Add(new Preset { Name = Everything });
+            for (int i = 0; i < Usual.Length; i++)
+            {
+                string[] p = Logic.Read(Plugin.Presets[i].Value);
+                if (p == null) { Plugin.Log.LogWarning("Filter wheel: cannot read \"" + Plugin.Presets[i].Value + "\", so the usual one is used"); p = Logic.Read(Usual[i]); }
+                Wheel.Add(new Preset { Name = p[0], On = p.Skip(1).ToArray() });
+            }
+            Changes++; checkAt = 0f;
+        }
+
+        private static string Label(TargetListSelector_ToggleButton b) { TMPro.TMP_Text t = b.GetComponentInChildren<TMPro.TMP_Text>(true); return t == null ? b.name.ToUpperInvariant() : Logic.Button(t.text); }
+
+        // The game's own picture for it, from its panels beside the map. Null where it has none or there is more than one thing.
+        internal static Sprite Icon(Preset p)
         {
             TargetListSelector t = SceneSingleton<TargetListSelector>.i;
-            if (name == AirDefences)
+            if (p.On == null || t == null) return null;
+            string[] types = t.toggleUnitTypesItems.Select(Label).Where(p.Has).ToArray(), kinds = t.toggleVehicleTypesItems.Select(Label).Where(p.Has).ToArray();
+            if (types.Length != 1) return null;
+            if (types[0] == "GND" && kinds.Length > 0)
             {
-                TargetListSelector_ToggleButton b = t == null ? null : t.toggleVehicleTypesItems.FirstOrDefault(x => x.listDefinitions.OfType<VehicleDefinition>().Any(d => d.vehicleType == VehicleType.R_SAM));
+                string kind = p.Name == AirDefences ? "R SAM" : kinds.Length == 1 ? kinds[0] : null;
+                TargetListSelector_ToggleButton b = t.toggleVehicleTypesItems.FirstOrDefault(x => Label(x) == kind);
                 return b == null ? null : b.GetComponentsInChildren<UnityEngine.UI.Image>(true).Select(i => i.sprite).FirstOrDefault(s => s != null && s.name.StartsWith("hudIcon"));
             }
-            string picture = name == "VEHICLES" ? "tankIcon" : name == "AIRCRAFT" ? "aircraftIcon" : name == "BUILDINGS" ? "buildingIcon" : name == "SHIPS" ? "shipIcon" : null;
+            string picture = types[0] == "GND" ? "tankIcon" : types[0] == "AIR" ? "aircraftIcon" : types[0] == "BLD" ? "buildingIcon" : types[0] == "SHP" ? "shipIcon" : null;
             HUDOptions hud = SceneSingleton<HUDOptions>.i;
             return picture == null || hud == null ? null : hud.GetComponentsInChildren<UnityEngine.UI.Image>(true).Select(i => i.sprite).FirstOrDefault(s => s != null && s.name == picture);
         }
 
         private sealed class Plan { internal readonly Dictionary<TargetListSelector_ToggleButton, bool> On = new Dictionary<TargetListSelector_ToggleButton, bool>(); }
 
-        private static Plan Make(string name)
+        private static Plan Make(Preset of)
         {
             TargetListSelector t = SceneSingleton<TargetListSelector>.i;
             Plan p = new Plan();
-            bool all = name == Everything;
-            Type want = name == "AIRCRAFT" ? typeof(AircraftDefinition) : name == "SHIPS" ? typeof(ShipDefinition) : name == "BUILDINGS" ? typeof(BuildingDefinition) : typeof(VehicleDefinition);
-            foreach (TargetListSelector_ToggleButton b in t.toggleFactionItems) p.On[b] = all || !b.sameFaction;
-            foreach (TargetListSelector_ToggleButton b in t.toggleUnitTypesItems) p.On[b] = all || b.listUnitTypes.Any(d => d != null && d.GetType() == want);
-            foreach (TargetListSelector_ToggleButton b in t.toggleVehicleTypesItems)
-                p.On[b] = name != AirDefences || b.listDefinitions.OfType<VehicleDefinition>().Any(d => AirDefence(d.vehicleType));
+            foreach (TargetListSelector_ToggleButton b in t.toggleFactionItems.Concat(t.toggleUnitTypesItems)) p.On[b] = of.Has(Label(b));
+            var others = new HashSet<string>(p.On.Keys.Select(Label));
+            bool every = of.On == null || of.On.All(others.Contains);
+            foreach (TargetListSelector_ToggleButton b in t.toggleVehicleTypesItems) p.On[b] = every || of.Has(Label(b));
             return p;
         }
-        // The Hexhound SAM is a UGV to the game, and its button takes all of those or none, so the other UGVs come along.
-        // Emplacements and radar stations are buildings. Those stay out: every hangar would come with them.
-        private static bool AirDefence(VehicleType v) { return v == VehicleType.UGV || v == VehicleType.AAA || v == VehicleType.IR_SAM || v == VehicleType.R_SAM || v == VehicleType.RDR; }
+
+        // A filter that is made of the buttons alone can be kept. Not the laser, not the one that follows the HUD.
+        internal static bool CanKeep { get { TargetListSelector t = SceneSingleton<TargetListSelector>.i; return Current() != null && !t.toggleLaser.status && !t.toggleFollowHUD.status; } }
+        internal static bool Unknown { get { return Current() == Custom && CanKeep; } } // and there is no place on the wheel for it yet
+        internal static void Keep(int place)
+        {
+            if (place < 1 || place >= Wheel.Count || !CanKeep) return;
+            TargetListSelector t = SceneSingleton<TargetListSelector>.i;
+            string now = Current();
+            Preset same = now == Custom ? null : Wheel.First(p => p.Name == now);
+            string[] types = On(t.toggleUnitTypesItems), kinds = t.toggleVehicleTypesItems.All(b => b.status) ? null : On(t.toggleVehicleTypesItems);
+            string name = same != null ? same.Name : Logic.Called(t.toggleFactionItems.Any(b => !b.sameFaction && b.status), t.toggleFactionItems.Any(b => b.sameFaction && b.status), types, kinds);
+            IEnumerable<string> on = On(t.toggleFactionItems).Concat(types);
+            if (kinds != null) on = on.Concat(kinds.Length > 0 ? kinds : new[] { "NONE" });
+            Plugin.Presets[place - 1].Value = name + ": " + string.Join(", ", on.DefaultIfEmpty("NONE").ToArray());
+        }
+        private static string[] On(IEnumerable<TargetListSelector_ToggleButton> of) { return of.Where(b => b.status).Select(Label).ToArray(); }
+
+        // Whether it is buildings the player is after, however that was set.
+        internal static bool OnlyBuildings
+        {
+            get
+            {
+                TargetListSelector t = SceneSingleton<TargetListSelector>.i;
+                if (t == null) return false;
+                string[] on = On(t.toggleUnitTypesItems);
+                return on.Length == 1 && on[0] == "BLD";
+            }
+        }
 
         // The same question the game asks of its buttons, asked of a set that is not in force yet.
         private static bool Hides(Plan p, Unit u)
@@ -58,19 +115,20 @@ namespace GamepadOverhaul
         private static bool Off(Plan p, TargetListSelector_ToggleButton b) { bool on; return p.On.TryGetValue(b, out on) && !on; }
 
         // How many of the targets there are now the game would let go of.
-        internal static int Drops(string name)
+        internal static int Drops(Preset of)
         {
             CombatHUD hud = SceneSingleton<CombatHUD>.i;
             if (hud == null || hud.aircraft == null) return 0;
-            Plan p = Make(name);
+            Plan p = Make(of);
             return hud.TargetList.Count(u => u != null && Hides(p, u));
         }
 
-        internal static void Apply(string name)
+        internal static void Apply(string name) { Press(Wheel.First(p => p.Name == name)); }
+        internal static void Press(Preset of)
         {
             TargetListSelector t = SceneSingleton<TargetListSelector>.i;
             if (t.toggleFollowHUD.status) t.toggleFollowHUD.Set(false);
-            foreach (KeyValuePair<TargetListSelector_ToggleButton, bool> b in Make(name).On) if (b.Key.status != b.Value) b.Key.Set(b.Value);
+            foreach (KeyValuePair<TargetListSelector_ToggleButton, bool> b in Make(of).On) if (b.Key.status != b.Value) b.Key.Set(b.Value);
             if (t.toggleLaser.status) t.toggleLaser.Set(false);
             checkAt = 0f;
         }
@@ -106,6 +164,7 @@ namespace GamepadOverhaul
         }
 
         // What is in force now, also when it was set with the mouse. Null when nothing is hidden.
+        internal const string Custom = "CUSTOM";
         private static float checkAt;
         private static string now;
         internal static string Current()
@@ -119,9 +178,9 @@ namespace GamepadOverhaul
             if (all && !t.toggleLaser.status) return null;
             Remember(t);
             if (t.toggleFollowHUD.status) return now = "HUD MODE";
-            if (t.toggleLaser.status) return now = all ? "LASED ONLY" : "CUSTOM";
-            foreach (string n in Names) if (n != Everything && Make(n).On.All(b => b.Key.status == b.Value)) return now = n;
-            return now = "CUSTOM";
+            if (t.toggleLaser.status) return now = all ? "LASED ONLY" : Custom;
+            foreach (Preset p in Wheel) if (p.On != null && Make(p).On.All(b => b.Key.status == b.Value)) return now = p.Name;
+            return now = Custom;
         }
     }
 }

@@ -49,7 +49,9 @@ Needs BepInEx 5. Download [`GamepadOverhaul.dll`](https://github.com/RAGessler/G
 Stick and countermeasures keep working with the map open. The trigger does not: nothing fires there, and a button pressed in a menu does nothing in flight until it has been let go.
 
 - The filter wheel: hold D-pad up, in flight or on the map, point with the right stick, let go of the D-pad to set. Letting go without pointing cancels, and in flight B does too.
-- Clockwise from the top: All, Air defence, Vehicles, Aircraft, Buildings, Ships. All but the first are enemies only. It is meant for a quick change in flight; anything finer is set with the game's own filter buttons beside the map.
+- Clockwise from the top, unless you change them: All, Air defence, Vehicles, Aircraft, Buildings, Ships. All but the first are enemies only. It is meant for a quick change in flight; anything finer is set with the game's own filter buttons beside the map.
+- **Your own filters on the wheel:** on the map, set the game's filter buttons the way you want them (right stick click steps into the panels). Then hold D-pad up, point at the place for it and press X. It is named after what it lets through, such as "AAA, R SAM". All stays at the top. Filters with the laser or HUD button on cannot be saved.
+- **Place of the wheel in flight:** Settings, Gamepad, *Filter Wheel Horizontal* and *Vertical*. In a mission the wheel shows where it goes while you set it. On the map it opens at the crosshair.
 - To switch a filter off in flight, hold D-pad up, push the right stick up to All and let go. If you put the filter wheel on a button that has nothing of the game's, a tap on it goes from the filter to All and back to the last filter.
 - Filters press the game's own filter buttons. They decide what can be targeted, on the map and in the cockpit view, and the game drops targets a filter hides. Which symbols the HUD draws is up to the game's HUD mode, not to these filters.
 - The wheel only presses those buttons, so a filter does the same as with a mouse. "Air defence" is the game's AAA, IR SAM, R SAM, RDR and UGV. The Hexhound SAM is a UGV to the game, and the other UGVs come along, because that button takes all or none. A SAM, gun or radar station in a fixed position is a building to the game and needs its BLD button. Right stick click on the map steps into the panels, where every single filter can be switched.
@@ -105,7 +107,7 @@ Works with the cargo window of Cargo Manager Plus. To change the drop order, hol
 
 ## Settings
 
-In the game: Settings, **Gamepad**, with the gamepad or the mouse. Map sensitivity, target slowdown and snap for the map and the view, button icons, button prompts and text scaling. For a TV further away, turn up Text Scaling. The buttons themselves are set under Controls, as described above.
+In the game: Settings, **Gamepad**, with the gamepad or the mouse. Map sensitivity, target slowdown and snap for the map and the view, button icons, button prompts, text scaling and the place of the filter wheel. *Restore Defaults* also brings back the usual filters on the wheel. For a TV further away, turn up Text Scaling. The buttons themselves are set under Controls, as described above.
 
 The same settings and a few more are in `BepInEx/config/ragessler.gamepadoverhaul.cfg`:
 
@@ -120,6 +122,8 @@ The same settings and a few more are in `BepInEx/config/ragessler.gamepadoverhau
 | `HighlightTheClosest` | true | Light up the icon of the unit you would target |
 | `TakeTheClosest` | true | Target what you look at. Off: the game's own choice |
 | `FilterWheel`, `NozzlesOnRightStick` | true | The filter wheel in flight, and nozzles on the right stick |
+| `Horizontal`, `Vertical` | 0.8, 0 | Where the filter wheel opens in flight, from -1 (left, bottom) to 1 (right, top) |
+| `Slice2` to `Slice6` | | The filters on the wheel, clockwise after All: a name of your choice, a colon, and the game's buttons that are on, such as `SAMS: ENEMY, GND, IR SAM, R SAM`. With no kind of vehicle named, all of them are on |
 | `ShowButtonHints` | true | What the buttons do, on the map and in the menus |
 | `TextSize` | 1 | Size of the mod's text |
 

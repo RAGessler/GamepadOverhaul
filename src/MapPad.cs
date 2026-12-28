@@ -105,7 +105,7 @@ namespace GamepadOverhaul
         private static void Wheel()
         {
             if (wheel.HoldEnded) { FilterWheel.Set(); Mode = State.Map; round.Clear(); }
-            else FilterWheel.Point();
+            else { FilterWheel.Point(); if (Pad.Main.Down) FilterWheel.Keep(); }
         }
 
         // A tap where the filter wheel has the same button. Where a button is on its own, it acts at once and goes on while held.
@@ -242,7 +242,7 @@ namespace GamepadOverhaul
             if (Time.unscaledTime > roundUntil || round.Count == 0)
             {
                 round.Clear();
-                bool buildings = Filters.Current() == "BUILDINGS";
+                bool buildings = Filters.OnlyBuildings;
                 round.AddRange(Icons.Keys.Where(u => Units.Hostile(u) && !(u is Missile) && !(u is PilotDismounted) && (buildings || !(u.definition is BuildingDefinition)) && Listed(u)).OrderBy(Units.Metres).ToList());
                 at = held == null ? -1 : round.IndexOf(held);
                 if (at < 0 && way < 0) at = 0;
