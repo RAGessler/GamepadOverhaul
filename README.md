@@ -8,21 +8,22 @@ A Nuclear Option mod that makes the whole game playable on a gamepad, without re
 
 - **Map with a crosshair.** The right stick moves the map under it and it settles on units nearby. X targets, D-pad left and right step from enemy to enemy.
 - **Picking targets by looking.** In the cockpit the view slows down near a unit and settles on it, and the icon of the one you would take lights up.
-- **Filter wheel.** Hold D-pad up, point, let go: all, air defence, vehicles, aircraft, buildings or ships. The same in flight and on the map.
+- **Filter wheel.** Hold D-pad up, point, let go: all, air defence, vehicles, aircraft, buildings or ships. The same in flight and on the map. Change the filters and icons to your own, and put the wheel where you want it.
 - **All menus.** A frame moves over everything a mouse could click, from the main menu to weapons, fuel and cargo. X presses, B goes back.
 - **Orders, nozzles and tilting wings** from the gamepad.
-- **Your own buttons.** They are set in the game's own controls screen.
+- **Settings page in the game,** and your own buttons in the game's controls screen.
 
 It stands in for the mouse and keyboard and presses the game's own buttons. It adds no weapons or rules of its own.
 
 | | |
 |---|---|
 | ![Filter wheel in flight](docs/filter-wheel.jpg) | ![The icon looked at is lit up](docs/cockpit.jpg) |
+| ![Your own filters on the wheel](docs/presets.jpg) | ![Moving the wheel over the HUD](docs/position.jpg) |
 | ![Arming an aircraft](docs/arming.jpg) | ![Mission list](docs/missions.jpg) |
 
 ## Good to know
 
-- Made for an **Xbox pad**. **Nintendo and PlayStation pads** work through Steam: the game and this mod show the buttons of the pad Steam says you hold. The tables below name the buttons of an Xbox pad.
+- Made for an **Xbox pad**. **Nintendo and PlayStation pads** work through Steam: the game and this mod show the buttons of the pad Steam says you hold. The tables below name the buttons of an Xbox pad. Flown with a real Switch Pro Controller; PlayStation pads only with a simulated one.
 - **On a Nintendo pad every button does what the one in the same place does on an Xbox pad**, so X in the tables is the left one, marked Y. If you would rather go by the letters, untick *Swap A/B and X/Y (Nintendo)* in the settings. Do the same if you have switched off Use Nintendo Button Layout in Steam, which already moves them.
 - **Multiplayer has not been tested.** Moving the mouse always gives the controls back to the mouse.
 - The mission editor is left to the mouse, and text boxes need a keyboard.
