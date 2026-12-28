@@ -103,6 +103,9 @@ namespace GamepadOverhaul
                 Transform bar = Part(a, "FieldOfView"), tick = Part(a, "HitMarkers"), title = Part(b, "Title");
                 bar.SetParent(shelf.transform, false); tick.SetParent(shelf.transform, false); title.SetParent(shelf.transform, false);
                 Empty(a); Empty(b);
+                Transform a2 = Object.Instantiate(a.gameObject, a.parent).transform, b2 = Object.Instantiate(b.gameObject, b.parent).transform;
+                a2.name = Mine + "SlicePanel"; b2.name = Mine + "ButtonPanel";
+                Presets(a2, b2, title, button);
                 Fill(a, "MAP AND TARGETING", left, title, bar, tick);
                 Fill(b, "CONTROLLER SETTINGS", right, title, bar, tick);
                 Part(top, "UnitsHeader").GetComponent<TMP_Text>().text = "GAMEPAD OVERHAUL " + Plugin.Version;
@@ -116,16 +119,146 @@ namespace GamepadOverhaul
                 Object.DestroyImmediate(reset.GetComponent<SettingsMenuButton>());
                 RectTransform r = (RectTransform)reset.transform;
                 r.anchorMin = r.anchorMax = r.pivot = new Vector2(0.5f, 0.5f);
-                r.anchoredPosition = Vector2.zero;
+                r.anchoredPosition = new Vector2(190f, 0f);
                 r.sizeDelta = new Vector2(360f, 40f);
                 TMP_Text says = reset.GetComponentInChildren<TMP_Text>(true);
                 says.text = Restore;
                 says.textWrappingMode = TextWrappingModes.NoWrap;
+                foreach (string n in new[] { "Presets|Filter Wheel Presets|-190", "Reset|Reset Slice|0" })
+                {
+                    string[] p = n.Split('|');
+                    RectTransform k = (RectTransform)Press(button, old, p[0], p[1], 0f, 0f, 360f, 40f).transform;
+                    k.anchorMin = k.anchorMax = k.pivot = new Vector2(0.5f, 0.5f);
+                    k.anchoredPosition = new Vector2(int.Parse(p[2]), 0f);
+                }
                 page = made;
             }
             finally { if (page == null) Object.Destroy(shelf); }
         }
         private const string Restore = "Restore Defaults";
+
+        // ---- the filters on the wheel, in the place of the settings ----
+
+        private const string Mine = "GamepadOverhaul ";
+        private static readonly string[] typeNames = { "Aircraft", "Buildings", "Ground", "Missiles", "Ships" };
+        private static int slot;
+        private static readonly Color lit = new Color(0.4f, 0.85f, 0.45f);
+        private static GameObject Press(GameObject button, Transform on, string name, string says, float x, float y, float wide, float high)
+        {
+            GameObject g = Object.Instantiate(button, on);
+            g.name = Mine + name;
+            Object.DestroyImmediate(g.GetComponent<SettingsMenuButton>());
+            Put(g, x, y, wide, high);
+            TMP_Text t = g.GetComponentInChildren<TMP_Text>(true);
+            t.text = says; t.textWrappingMode = TextWrappingModes.NoWrap;
+            return g;
+        }
+        private static void Put(GameObject g, float x, float y, float wide, float high)
+        {
+            RectTransform r = (RectTransform)g.transform;
+            r.anchorMin = r.anchorMax = r.pivot = new Vector2(0.5f, 1f);
+            r.anchoredPosition = new Vector2(x, y); r.sizeDelta = new Vector2(wide, high);
+        }
+        private static Transform Board(Transform panel, string name)
+        {
+            GameObject g = new GameObject(name, typeof(RectTransform));
+            g.transform.SetParent(panel, false);
+            g.AddComponent<LayoutElement>().ignoreLayout = true;
+            RectTransform r = (RectTransform)g.transform;
+            r.anchorMin = Vector2.zero; r.anchorMax = Vector2.one; r.sizeDelta = r.anchoredPosition = Vector2.zero;
+            return r;
+        }
+        private static void Heading(Transform title, Transform on, string says, float y)
+        {
+            GameObject g = Object.Instantiate(title.gameObject, on);
+            g.name = "Title"; Put(g, 0f, y, 540f, 30f);
+            g.GetComponent<TMP_Text>().text = says;
+        }
+        private const float Row1 = -46f, Pitch = 62f;
+        private static void Presets(Transform a, Transform b, Transform title, GameObject button)
+        {
+            Transform l = Board(a, "Slices"), r = Board(b, "Buttons");
+            Heading(title, l, "WHEEL SLICES", -12f);
+            for (int i = 0; i < Plugin.Presets.Length; i++) Press(button, l, "Slice " + i, "", 0f, 0f, 420f, 42f);
+            Press(button, l, "Add", "+ Add Slice", 0f, 0f, 420f, 42f);
+            Press(button, l, "Leave", "Back", 0f, 0f, 420f, 42f);
+            Heading(title, r, "SIDE", -12f);
+            float y = -46f;
+            Grid(button, r, Logic.Sides, new[] { "Enemy", "Friendly" }, ref y);
+            Heading(title, r, "UNIT TYPE", y - 6f); y -= 40f;
+            Grid(button, r, Logic.Types, typeNames, ref y);
+            Heading(title, r, "GROUND VEHICLES", y - 6f); y -= 40f;
+            Grid(button, r, Logic.Kinds, Logic.Kinds, ref y);
+        }
+        private static void Grid(GameObject button, Transform on, string[] which, string[] says, ref float y)
+        {
+            for (int i = 0; i < which.Length; i++) Press(button, on, "Filter " + which[i], says[i], i % 2 == 0 ? -134f : 134f, y - i / 2 * 50f, 256f, 42f);
+            y -= (which.Length + 1) / 2 * 50f;
+        }
+        private static Button Knob(GameObject on, string name, Action does)
+        {
+            Button k = Part(on.transform, Mine + name).GetComponent<Button>();
+            k.onClick = new Button.ButtonClickedEvent();
+            k.onClick.AddListener(delegate { does(); });
+            return k;
+        }
+        private static void UsePresets(GameObject on)
+        {
+            GameObject[] settings = { Part(on.transform, "CameraPanel").gameObject, Part(on.transform, "KillFeedPanel").gameObject, Part(on.transform, "GamepadOverhaulDefaults").gameObject, Part(on.transform, Mine + "Presets").gameObject };
+            GameObject[] filters = { Part(on.transform, Mine + "SlicePanel").gameObject, Part(on.transform, Mine + "ButtonPanel").gameObject, Part(on.transform, Mine + "Reset").gameObject };
+            TMP_Text head = Part(on.transform, "UnitsHeader").GetComponent<TMP_Text>(), undo = filters[2].GetComponentInChildren<TMP_Text>(true);
+            string title = head.text;
+            Graphic plain = Part(on.transform, Mine + "Add").GetComponent<Button>().targetGraphic;
+            Color dull = plain.color;
+            slot = 0;
+            var paint = new List<Action>();
+            Action draw = delegate { foreach (Action p in paint) p(); };
+            Action<bool> turn = delegate(bool to)
+            {
+                foreach (GameObject g in settings) g.SetActive(!to);
+                foreach (GameObject g in filters) g.SetActive(to);
+                head.text = to ? "FILTER WHEEL PRESETS" : title;
+                draw();
+            };
+            Knob(on, "Presets", delegate { turn(true); });
+            Knob(on, "Leave", delegate { turn(false); });
+            var places = new List<Button>();
+            GameObject leave = Part(on.transform, Mine + "Leave").gameObject, add = Knob(on, "Add", delegate
+            {
+                int n = Filters.Add();
+                if (n < 0) return;
+                slot = n;
+                draw();
+                Menus.Onto(places[n].gameObject);
+            }).gameObject;
+            Knob(on, "Reset", delegate { int was = slot; Filters.Reset(was); if (Filters.Added(was)) slot = Filters.Wheel[Filters.Wheel.Count - 1].Slot; draw(); });
+            for (int i = 0; i < Plugin.Presets.Length; i++) { int mine = i; places.Add(Knob(on, "Slice " + i, delegate { slot = mine; draw(); })); }
+            paint.Add(delegate
+            {
+                if (Filters.Wheel.All(p => p.Slot != slot)) slot = 0;
+                int row = 0;
+                for (int i = 0; i < places.Count; i++)
+                {
+                    Filters.Preset p = Filters.Wheel.FirstOrDefault(x => x.Slot == i);
+                    places[i].gameObject.SetActive(p != null);
+                    if (p == null) continue;
+                    Put(places[i].gameObject, 0f, Row1 - Pitch * row++, 420f, 42f);
+                    places[i].GetComponentInChildren<TMP_Text>(true).text = p.Name;
+                    places[i].targetGraphic.color = i == slot ? lit : dull;
+                }
+                add.SetActive(Filters.CanAdd);
+                if (Filters.CanAdd) Put(add, 0f, Row1 - Pitch * row++, 420f, 42f);
+                Put(leave, 0f, Row1 - Pitch * (row + 0.3f), 420f, 42f);
+                undo.text = Filters.Added(slot) ? "Remove Slice" : "Reset Slice";
+            });
+            foreach (string one in Logic.Sides.Concat(Logic.Types).Concat(Logic.Kinds))
+            {
+                string which = one;
+                Button k = Knob(on, "Filter " + which, delegate { Filters.Change(slot, which); draw(); });
+                paint.Add(delegate { k.targetGraphic.color = Logic.Lit(Filters.Wheel.First(p => p.Slot == slot).On, which) ? lit : dull; });
+            }
+            turn(false);
+        }
         private static void Empty(Transform t) { for (int i = t.childCount - 1; i >= 0; i--) Object.DestroyImmediate(t.GetChild(i).gameObject); }
         private static void Fill(Transform panel, string name, Row[] rows, Transform title, Transform bar, Transform tick)
         {
@@ -200,6 +333,7 @@ namespace GamepadOverhaul
                 foreach (ConfigEntry<string> p in Plugin.Presets) p.Value = (string)p.DefaultValue;
                 placed = -9f;
             });
+            UsePresets(on);
             Show();
         }
         private static int Steps(float v) { return Mathf.RoundToInt(v * 20f); }

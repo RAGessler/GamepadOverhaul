@@ -16,7 +16,7 @@ namespace GamepadOverhaul
         internal static ConfigEntry<PadLook> Look;
         internal static ConfigEntry<NintendoButtons> Places;
         internal static ConfigEntry<float> TextSize, MapSpeed, MapSlow, MapSnap, LookSlow, LookSnap, WheelAcross, WheelUp;
-        internal static readonly ConfigEntry<string>[] Presets = new ConfigEntry<string>[Filters.Usual.Length];
+        internal static readonly ConfigEntry<string>[] Presets = new ConfigEntry<string>[Filters.Usual.Length + Filters.Most];
 
         private void Awake()
         {
@@ -30,7 +30,7 @@ namespace GamepadOverhaul
             WheelUp = Config.Bind("Filter wheel", "Vertical", 0f, new ConfigDescription("The same from bottom (-1) to top (1).", new AcceptableValueRange<float>(-1f, 1f)));
             for (int i = 0; i < Presets.Length; i++)
             {
-                Presets[i] = Config.Bind("Filter wheel", "Slice" + (i + 2), Filters.Usual[i], "Clockwise, the first one is always ALL. A name, a colon and the game's filter buttons that are on: ENEMY, FRIENDLY, AIR, BLD, GND, MSL, SHP, and for vehicles LCV, TRUCK, UGV, AFV, MBT, ART, AAA, IR SAM, R SAM, RDR. No kind of vehicle named: all of them. In the game: set the buttons beside the map, hold the filter wheel, point and press Select.");
+                Presets[i] = Config.Bind("Filter wheel", "Slice" + (i + 2), i < Filters.Usual.Length ? Filters.Usual[i] : "", (i < Filters.Usual.Length ? "" : "One more, if you want it. Empty: not there. ") + "Clockwise, the first one is always ALL. A name, a colon and the game's filter buttons that are on: ENEMY, FRIENDLY, AIR, BLD, GND, MSL, SHP, and for vehicles LCV, TRUCK, UGV, AFV, MBT, ART, AAA, IR SAM, R SAM, RDR. No kind of vehicle named: all of them. In the game: Settings, Gamepad, Filter Wheel Presets.");
                 Presets[i].SettingChanged += delegate { Filters.Load(); };
             }
             Filters.Load();

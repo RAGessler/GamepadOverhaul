@@ -39,7 +39,49 @@ namespace GamepadOverhaul
             if (kinds != null && Array.IndexOf(types, "GND") >= 0) parts.AddRange(kinds);
             string side = enemy == friendly ? (enemy ? "ANY " : "NO SIDE ") : enemy ? "" : "FRIENDLY ";
             if (parts.Count == 0) return "NOTHING";
+            if (kinds == null && types.Length == Types.Length) return enemy == friendly ? "ANY" : enemy ? "ENEMY" : "FRIENDLY";
             return side + parts[0] + (parts.Count == 1 ? "" : parts.Count == 2 ? ", " + parts[1] : ", +" + (parts.Count - 1));
+        }
+        // The game's filter buttons, as they are written on them.
+        public static readonly string[] Sides = { "ENEMY", "FRIENDLY" }, Types = { "AIR", "BLD", "GND", "MSL", "SHP" }, Kinds = { "LCV", "TRUCK", "UGV", "AFV", "MBT", "ART", "AAA", "IR SAM", "R SAM", "RDR" };
+        private static string[] Those(string[] of, string[] on) { return Array.FindAll(of, b => Array.IndexOf(on, b) >= 0); }
+        // Whether a button is lit for a filter. No kind of vehicle named means all of them, as long as there are vehicles.
+        public static bool Lit(string[] on, string button)
+        {
+            if (Array.IndexOf(Kinds, button) < 0) return Array.IndexOf(on, button) >= 0;
+            if (Array.IndexOf(on, "GND") < 0) return false;
+            return Array.IndexOf(on, button) >= 0 || Array.TrueForAll(on, b => Array.IndexOf(Sides, b) >= 0 || Array.IndexOf(Types, b) >= 0);
+        }
+        // The filter after one of its buttons is pressed. Vehicles and their kinds go together, and one side is always on.
+        public static string[] Toggle(string[] on, string button)
+        {
+            var lit = new System.Collections.Generic.List<string>();
+            foreach (string[] set in new[] { Sides, Types, Kinds }) foreach (string b in set) if (Lit(on, b)) lit.Add(b);
+            bool now = !lit.Remove(button);
+            if (now) lit.Add(button);
+            if (button == "GND") { lit.RemoveAll(b => Array.IndexOf(Kinds, b) >= 0); if (now) lit.AddRange(Kinds); }
+            else if (Array.IndexOf(Kinds, button) >= 0)
+            {
+                lit.Remove("GND");
+                if (lit.Exists(b => Array.IndexOf(Kinds, b) >= 0)) lit.Add("GND");
+            }
+            else if (Array.IndexOf(Sides, button) >= 0 && !lit.Exists(b => Array.IndexOf(Sides, b) >= 0)) lit.Add(button == Sides[0] ? Sides[1] : Sides[0]);
+            string[] all = lit.ToArray(), kinds = Those(Kinds, all);
+            var to = new System.Collections.Generic.List<string>(Those(Sides, all));
+            to.AddRange(Those(Types, all));
+            if (kinds.Length < Kinds.Length) to.AddRange(kinds);
+            return to.ToArray();
+        }
+        // As it is written in the file. One that is the same as a usual one has its name.
+        public static string Write(string[] on, string[] usual)
+        {
+            foreach (string line in usual)
+            {
+                string[] u = Read(line);
+                if (u.Length == on.Length + 1 && Array.TrueForAll(on, b => Array.IndexOf(u, b, 1) >= 0)) return line;
+            }
+            string[] kinds = Those(Kinds, on);
+            return Called(Array.IndexOf(on, Sides[0]) >= 0, Array.IndexOf(on, Sides[1]) >= 0, Those(Types, on), kinds.Length == 0 ? null : kinds) + ": " + string.Join(", ", on);
         }
         // One word to a line, or one thing to a line where there are several.
         public static string Lines(string name) { return name.Contains(", ") ? name.Replace(", ", "\n") : name.Replace(' ', '\n'); }

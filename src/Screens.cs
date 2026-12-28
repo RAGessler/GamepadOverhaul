@@ -313,16 +313,16 @@ namespace GamepadOverhaul
                 Vector2 edge0 = ((RectTransform)root.transform).rect.size / 2f - new Vector2(half, half);
                 w.anchoredPosition = new Vector2(Logic.Across(Plugin.WheelAcross.Value, edge0.x), Plugin.WheelUp.Value * edge0.y + (Plugin.WheelUp.Value == 0f ? 3f : 0f));
             }
-            string set = Filters.Current() ?? Filters.Everything;
+            Filters.Current();
             for (int i = 0; i < slices.Count; i++)
             {
                 bool on = i == FilterWheel.Slice;
                 slices[i].color = on ? sliceOn : sliceOff;
-                icons[i].color = on ? iconOn : Filters.Wheel[i].Name == set ? warn : iconOff; // the one in force is the colour of the line that names it
+                icons[i].color = on ? iconOn : i == Filters.Place ? warn : iconOff; // the one in force is the colour of the line that names it
             }
             int n = FilterWheel.Drops;
             Put(middle, FilterWheel.Slice < 0 ? "FILTER" : Logic.Lines(Filters.Wheel[FilterWheel.Slice].Name), FilterWheel.Slice < 0 ? iconOff : white);
-            Put(small, FilterWheel.Kept ? "saved" : n == 0 ? null : "drops " + n, FilterWheel.Kept ? calm : warn);
+            Put(small, n == 0 ? null : "drops " + n, warn);
         }
 
         private static List<Hint> OnMap(MapPad.State mode)
@@ -330,12 +330,7 @@ namespace GamepadOverhaul
             var h = new List<Hint>();
             Sprite cross = Pad.CrossPicture;
             if (mode == MapPad.State.Panels) { h.Add(new Hint("Move", cross, "D-PAD")); h.Add(new Hint("Press", Pad.Main)); h.Add(new Hint("Only this one", Pad.Main).Held()); h.Add(new Hint("Back", Pad.B)); return h; }
-            if (mode == MapPad.State.Wheel)
-            {
-                // It works as the game's own wheels do, which explain nothing either. Only what those do not have: keeping a filter.
-                if (FilterWheel.Slice > 0 && Filters.Unknown) h.Add(new Hint("Save filter here", Pad.Main));
-                return h;
-            }
+            if (mode == MapPad.State.Wheel) return h; // it works as the game's own wheels do, which explain nothing either
             bool orders = !MapPad.Choosing && MapPad.Commands;
             h.Add(new Hint(MapPad.Choosing ? (MapPad.Chosen(MapPad.Field) ? "Choose aircraft" : "Select airfield") : orders ? "Select" : "Target", Pad.Main));
             if (orders) { h.Add(new Hint("Send here", Pad.Second)); h.Add(new Hint("Halt / go on", Pad.Second).Held()); }

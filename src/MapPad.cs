@@ -105,7 +105,7 @@ namespace GamepadOverhaul
         private static void Wheel()
         {
             if (wheel.HoldEnded) { FilterWheel.Set(); Mode = State.Map; round.Clear(); }
-            else { FilterWheel.Point(); if (Pad.Main.Down) FilterWheel.Keep(); }
+            else FilterWheel.Point();
         }
 
         // A tap where the filter wheel has the same button. Where a button is on its own, it acts at once and goes on while held.

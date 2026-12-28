@@ -14,6 +14,7 @@ namespace GamepadOverhaul
         internal sealed class Preset
         {
             internal string Name;
+            internal int Slot = -1;                     // which of the settings it is, none for everything
             internal string[] On;                       // null: everything
             internal bool Has(string button) { return On == null || Array.IndexOf(On, button) >= 0; }
         }
@@ -30,11 +31,17 @@ namespace GamepadOverhaul
         {
             Wheel.Clear();
             Wheel.Add(new Preset { Name = Everything });
-            for (int i = 0; i < Usual.Length; i++)
+            for (int i = 0; i < Plugin.Presets.Length; i++)
             {
                 string[] p = Logic.Read(Plugin.Presets[i].Value);
+                bool more = i >= Usual.Length;          // the player's own, which need not be there
+                if (more && p == null)
+                {
+                    if (Plugin.Presets[i].Value.Trim() != "") Plugin.Log.LogWarning("Filter wheel: cannot read \"" + Plugin.Presets[i].Value + "\", so it is left out");
+                    continue;
+                }
                 if (p == null) { Plugin.Log.LogWarning("Filter wheel: cannot read \"" + Plugin.Presets[i].Value + "\", so the usual one is used"); p = Logic.Read(Usual[i]); }
-                Wheel.Add(new Preset { Name = p[0], On = p.Skip(1).ToArray() });
+                Wheel.Add(new Preset { Slot = i, Name = p[0], On = p.Skip(1).ToArray() });
             }
             Changes++; checkAt = 0f;
         }
@@ -72,21 +79,25 @@ namespace GamepadOverhaul
             return p;
         }
 
-        // A filter that is made of the buttons alone can be kept. Not the laser, not the one that follows the HUD.
-        internal static bool CanKeep { get { TargetListSelector t = SceneSingleton<TargetListSelector>.i; return Current() != null && !t.toggleLaser.status && !t.toggleFollowHUD.status; } }
-        internal static bool Unknown { get { return Current() == Custom && CanKeep; } } // and there is no place on the wheel for it yet
-        internal static void Keep(int place)
+        // ---- changing them, in the settings ----
+
+        internal const int Most = 2;                    // places the player can add
+        internal static bool CanAdd { get { return Wheel.Count < Plugin.Presets.Length + 1; } }
+        // Starts with every enemy there is, to take away from.
+        internal static int Add()
         {
-            if (place < 1 || place >= Wheel.Count || !CanKeep) return;
-            TargetListSelector t = SceneSingleton<TargetListSelector>.i;
-            string now = Current();
-            Preset same = now == Custom ? null : Wheel.First(p => p.Name == now);
-            string[] types = On(t.toggleUnitTypesItems), kinds = t.toggleVehicleTypesItems.All(b => b.status) ? null : On(t.toggleVehicleTypesItems);
-            string name = same != null ? same.Name : Logic.Called(t.toggleFactionItems.Any(b => !b.sameFaction && b.status), t.toggleFactionItems.Any(b => b.sameFaction && b.status), types, kinds);
-            IEnumerable<string> on = On(t.toggleFactionItems).Concat(types);
-            if (kinds != null) on = on.Concat(kinds.Length > 0 ? kinds : new[] { "NONE" });
-            Plugin.Presets[place - 1].Value = name + ": " + string.Join(", ", on.DefaultIfEmpty("NONE").ToArray());
+            for (int i = Usual.Length; i < Plugin.Presets.Length; i++)
+                if (Wheel.All(p => p.Slot != i)) { Plugin.Presets[i].Value = Logic.Write(new[] { Logic.Sides[0] }.Concat(Logic.Types).ToArray(), Usual); return i; }
+            return -1;
         }
+        internal static bool Added(int slot) { return slot >= Usual.Length; }
+        internal static void Change(int slot, string button)
+        {
+            Preset p = Wheel.FirstOrDefault(x => x.Slot == slot && slot >= 0);
+            if (p != null) Plugin.Presets[slot].Value = Logic.Write(Logic.Toggle(p.On, button), Usual);
+        }
+        // Back to what it was, and one that was added goes.
+        internal static void Reset(int slot) { if (slot >= 0) Plugin.Presets[slot].Value = (string)Plugin.Presets[slot].DefaultValue; }
         private static string[] On(IEnumerable<TargetListSelector_ToggleButton> of) { return of.Where(b => b.status).Select(Label).ToArray(); }
 
         // Whether it is buildings the player is after, however that was set.
@@ -165,6 +176,7 @@ namespace GamepadOverhaul
 
         // What is in force now, also when it was set with the mouse. Null when nothing is hidden.
         internal const string Custom = "CUSTOM";
+        internal static int Place;                      // where that is on the wheel, -1 when it is not
         private static float checkAt;
         private static string now;
         internal static string Current()
@@ -173,13 +185,14 @@ namespace GamepadOverhaul
             if (t == null || t.toggleVehicleTypesItems.Count == 0) return null;
             if (Time.unscaledTime < checkAt) return now;
             checkAt = Time.unscaledTime + 0.3f;
-            now = null;
+            now = null; Place = 0;
             bool all = Buttons(t).All(b => b.status);
             if (all && !t.toggleLaser.status) return null;
             Remember(t);
+            Place = -1;
             if (t.toggleFollowHUD.status) return now = "HUD MODE";
             if (t.toggleLaser.status) return now = all ? "LASED ONLY" : Custom;
-            foreach (Preset p in Wheel) if (p.On != null && Make(p).On.All(b => b.Key.status == b.Value)) return now = p.Name;
+            for (int i = 1; i < Wheel.Count; i++) if (Make(Wheel[i]).On.All(b => b.Key.status == b.Value)) { Place = i; return now = Wheel[i].Name; }
             return now = Custom;
         }
     }

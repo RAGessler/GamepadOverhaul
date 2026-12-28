@@ -283,6 +283,8 @@ namespace GamepadOverhaul
 
         // ---- the frame ----
 
+        // For a page that puts something new in the place of what was pressed. Gone without a word, that looks like a window closing.
+        internal static void Onto(GameObject g) { if (Active && Usable(g)) Light(g); }
         private static void Light(GameObject g)
         {
             if (g == null) return;
