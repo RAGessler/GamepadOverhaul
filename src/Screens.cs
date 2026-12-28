@@ -12,11 +12,10 @@ namespace GamepadOverhaul
     internal static class Screens
     {
         private static GameObject root;
-        private static TextMeshProUGUI filter, under, middle, small;
+        private static TextMeshProUGUI filter, under, small;
         private static HintBar mapHints, menuHints, hangarHints;
         private static RectTransform cross, box, light;
-        private static readonly List<Image> slices = new List<Image>();
-        private static readonly List<Graphic> icons = new List<Graphic>();
+        private static Dial dial;
         private static GameObject wheel;
         private static CanvasGroup wheelFade;
         // The game's own: its panels and wheel, a slice of the wheel at rest and pointed at, and an icon at rest and lit.
@@ -31,12 +30,13 @@ namespace GamepadOverhaul
         // A menu is up, so the pad is not ours.
         internal static bool Busy { get { return GameplayUI.GameIsPaused || LeaderboardMenu.IsOpen() || NuclearOption.MissionEditorScripts.InputFieldChecker.InsideInputField; } }
 
+        private static TMP_FontAsset Letters() { return Resources.FindObjectsOfTypeAll<TMP_FontAsset>().FirstOrDefault(f => f.name == "Brass Mono Regular"); }
         private static bool Build()
         {
             CombatHUD hud = SceneSingleton<CombatHUD>.i;
             TextMeshProUGUI like = hud == null ? null : hud.GetComponentInChildren<TextMeshProUGUI>(true);
             // The letters of the game's menus. In the main menu there is no HUD to take any from.
-            font = Resources.FindObjectsOfTypeAll<TMP_FontAsset>().FirstOrDefault(f => f.name == "Brass Mono Regular") ?? (like != null ? like.font : TMP_Settings.defaultFontAsset);
+            font = Letters() ?? (like != null ? like.font : TMP_Settings.defaultFontAsset);
             if (font == null) return false;
             withHud = like != null;
             scale = Plugin.TextSize.Value;
@@ -89,50 +89,102 @@ namespace GamepadOverhaul
             wheel = w.gameObject;
             wheelFade = wheel.AddComponent<CanvasGroup>();
             w.localScale = Vector3.one * Mathf.Lerp(1f, scale, 0.6f);
-            slices.Clear(); icons.Clear();
-            RadialMenuMain game = SceneSingleton<RadialMenuMain>.i;
-            Image[] parts = game == null ? new Image[0] : game.GetComponentsInChildren<Image>(true);
-            Image disc = parts.FirstOrDefault(i => i.name == "background"), ring = parts.FirstOrDefault(i => i.name.StartsWith("sectorBackground"));
-            GameObject action = game == null ? null : HarmonyLib.AccessTools.Field(typeof(RadialMenuMain), "actionPrefab").GetValue(game) as GameObject;
-            Image like = action == null ? null : action.GetComponent<Image>();
-            Image under0 = Picture(w, Dark);
-            under0.sprite = disc == null ? null : disc.sprite;
-            under0.rectTransform.sizeDelta = Vector2.one * Ring;
             drawn = Filters.Changes;
-            float each = 360f / Filters.Wheel.Count;
-            for (int i = 0; i < Filters.Wheel.Count; i++)
-            {
-                Image b = Picture(w, sliceOff);
-                b.sprite = ring == null ? null : ring.sprite;
-                b.type = Image.Type.Filled; b.fillMethod = Image.FillMethod.Radial360; b.fillOrigin = (int)Image.Origin360.Top; b.fillClockwise = true;
-                b.fillAmount = (each - 1.2f) / 360f;                      // a hair's breadth between two
-                b.rectTransform.sizeDelta = Vector2.one * Ring;
-                b.rectTransform.localEulerAngles = new Vector3(0f, 0f, (0.5f - i) * each - 0.6f);
-                slices.Add(b);
-            }
-            for (int i = 0; i < Filters.Wheel.Count; i++)
-            {
-                float a = i * each * Mathf.Deg2Rad;
-                Vector2 at = new Vector2(Mathf.Sin(a), Mathf.Cos(a)) * Ring * 0.345f;
-                Sprite s = Filters.Icon(Filters.Wheel[i]);
-                if (s != null)
-                {
-                    Image p = Picture(w, iconOff);
-                    p.sprite = s; p.preserveAspect = true;
-                    if (like != null) p.material = like.material;         // the pictures are white on black, and this leaves the black out
-                    p.rectTransform.sizeDelta = Vector2.one * 54f; p.rectTransform.anchoredPosition = at;
-                    icons.Add(p);
-                }
-                else
-                {
-                    TextMeshProUGUI t = Text(w, 24f / scale, new Vector2(0.5f, 0.5f), false);
-                    t.text = Logic.Lines(Filters.Wheel[i].Name); t.rectTransform.anchoredPosition = at; t.rectTransform.sizeDelta = new Vector2(100f, 60f);
-                    icons.Add(t);
-                }
-            }
-            middle = Text(w, 24f / scale, new Vector2(0.5f, 0.5f), false);
-            small = Text(w, 17f / scale, new Vector2(0.5f, 0.5f), false);
+            dial = new Dial(w);
+            small = Dial.Word(w, 17f, 124f);
             small.rectTransform.anchoredPosition = new Vector2(0f, -36f);
+        }
+
+        // The wheel itself, in flight, on the map and beside the slices in the settings.
+        internal sealed class Dial
+        {
+            private readonly List<Image> slices = new List<Image>();
+            private readonly List<Graphic> icons = new List<Graphic>();
+            private readonly TextMeshProUGUI middle;
+
+            internal Dial(Transform w)
+            {
+                RadialMenuMain game = SceneSingleton<RadialMenuMain>.i;
+                Image[] parts = game == null ? new Image[0] : game.GetComponentsInChildren<Image>(true);
+                Image disc = parts.FirstOrDefault(i => i.name == "background"), ring = parts.FirstOrDefault(i => i.name.StartsWith("sectorBackground"));
+                GameObject action = game == null ? null : HarmonyLib.AccessTools.Field(typeof(RadialMenuMain), "actionPrefab").GetValue(game) as GameObject;
+                Image like = action == null ? null : action.GetComponent<Image>();
+                // The main menu has the pictures, but neither the ring nor the material.
+                Material light = like != null ? like.material : Resources.FindObjectsOfTypeAll<Material>().FirstOrDefault(m => m.name == "additive_masked");
+                Image under0 = Picture(w, Dark);
+                under0.sprite = disc != null ? disc.sprite : Round(false);
+                under0.rectTransform.sizeDelta = Vector2.one * Ring;
+                float each = 360f / Filters.Wheel.Count;
+                for (int i = 0; i < Filters.Wheel.Count; i++)
+                {
+                    Image b = Picture(w, sliceOff);
+                    b.sprite = ring != null ? ring.sprite : Round(true);
+                    b.type = Image.Type.Filled; b.fillMethod = Image.FillMethod.Radial360; b.fillOrigin = (int)Image.Origin360.Top; b.fillClockwise = true;
+                    b.fillAmount = (each - 1.2f) / 360f;                      // a hair's breadth between two
+                    b.rectTransform.sizeDelta = Vector2.one * Ring;
+                    b.rectTransform.localEulerAngles = new Vector3(0f, 0f, (0.5f - i) * each - 0.6f);
+                    slices.Add(b);
+                }
+                for (int i = 0; i < Filters.Wheel.Count; i++)
+                {
+                    float a = i * each * Mathf.Deg2Rad;
+                    Vector2 at = new Vector2(Mathf.Sin(a), Mathf.Cos(a)) * Ring * 0.345f;
+                    Sprite s = Filters.Icon(Filters.Wheel[i]);
+                    if (s != null)
+                    {
+                        Image p = Picture(w, iconOff);
+                        p.sprite = s; p.preserveAspect = true;
+                        if (light != null) p.material = light;                // the pictures are white on black, and this leaves the black out
+                        p.rectTransform.sizeDelta = Vector2.one * 54f; p.rectTransform.anchoredPosition = at;
+                        icons.Add(p);
+                    }
+                    else
+                    {
+                        TextMeshProUGUI t = Word(w, 24f, 88f);
+                        t.text = Logic.Lines(Filters.Wheel[i].Name); t.rectTransform.anchoredPosition = at;
+                        icons.Add(t);
+                    }
+                }
+                middle = Word(w, 24f, 124f);
+            }
+            // Long names get smaller instead of running into the next slice.
+            internal static TextMeshProUGUI Word(Transform w, float size, float wide)
+            {
+                if (font == null) font = Letters() ?? TMP_Settings.defaultFontAsset; // the settings may come before anything else here
+                TextMeshProUGUI t = Text(w, 1f, new Vector2(0.5f, 0.5f), false);
+                t.fontSize = size; t.enableAutoSizing = true; t.fontSizeMax = size; t.fontSizeMin = 9f;
+                t.rectTransform.sizeDelta = new Vector2(wide, 60f);
+                return t;
+            }
+            // Which one is pointed at and which is in force, -1 for none.
+            internal void Paint(int on, int set, Color warn)
+            {
+                for (int i = 0; i < slices.Count; i++)
+                {
+                    slices[i].color = i == on ? sliceOn : sliceOff;
+                    icons[i].color = i == on ? iconOn : i == set ? warn : iconOff; // the one in force is the colour of the line that names it
+                }
+                Put(middle, on < 0 ? "FILTER" : Logic.Lines(Filters.Wheel[on].Name), on < 0 ? iconOff : white);
+            }
+        }
+
+        // Stand-ins for the game's ring and the disc behind it, with the same measures.
+        private static readonly Sprite[] round = new Sprite[2];
+        private static Sprite Round(bool ring)
+        {
+            int which = ring ? 1 : 0;
+            if (round[which] != null) return round[which];
+            const int n = 512;
+            Texture2D t = new Texture2D(n, n, TextureFormat.RGBA32, false);
+            Color32[] all = new Color32[n * n];
+            for (int y = 0; y < n; y++) for (int x = 0; x < n; x++)
+            {
+                float far = new Vector2(x - (n - 1) / 2f, y - (n - 1) / 2f).magnitude, a = Mathf.Clamp01(240f - far);
+                if (ring) a = Mathf.Min(a, Mathf.Clamp01(far - 109f));
+                all[y * n + x] = new Color32(255, 255, 255, (byte)(a * 255f));
+            }
+            t.SetPixels32(all); t.Apply(); t.hideFlags = HideFlags.HideAndDontSave;
+            return round[which] = Sprite.Create(t, new Rect(0, 0, n, n), new Vector2(0.5f, 0.5f));
         }
 
         internal static RectTransform Holder(string name)
@@ -314,14 +366,8 @@ namespace GamepadOverhaul
                 w.anchoredPosition = new Vector2(Logic.Across(Plugin.WheelAcross.Value, edge0.x), Plugin.WheelUp.Value * edge0.y + (Plugin.WheelUp.Value == 0f ? 3f : 0f));
             }
             Filters.Current();
-            for (int i = 0; i < slices.Count; i++)
-            {
-                bool on = i == FilterWheel.Slice;
-                slices[i].color = on ? sliceOn : sliceOff;
-                icons[i].color = on ? iconOn : i == Filters.Place ? warn : iconOff; // the one in force is the colour of the line that names it
-            }
+            dial.Paint(FilterWheel.Slice, Filters.Place, warn);
             int n = FilterWheel.Drops;
-            Put(middle, FilterWheel.Slice < 0 ? "FILTER" : Logic.Lines(Filters.Wheel[FilterWheel.Slice].Name), FilterWheel.Slice < 0 ? iconOff : white);
             Put(small, n == 0 ? null : "drops " + n, warn);
         }
 

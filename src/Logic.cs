@@ -84,7 +84,7 @@ namespace GamepadOverhaul
             return Called(Array.IndexOf(on, Sides[0]) >= 0, Array.IndexOf(on, Sides[1]) >= 0, Those(Types, on), kinds.Length == 0 ? null : kinds) + ": " + string.Join(", ", on);
         }
         // One word to a line, or one thing to a line where there are several.
-        public static string Lines(string name) { return name.Contains(", ") ? name.Replace(", ", "\n") : name.Replace(' ', '\n'); }
+        public static string Lines(string name) { return name.Contains(", ") ? name.Replace(", ", "\n").Replace("FRIENDLY ", "FRIENDLY\n") : name.Replace(' ', '\n'); }
 
         // Where the wheel is, from the middle: -1 to 1 for edge to edge. 0.8 is where the game's own wheel opens on any
         // width of screen, the rest goes on from there to the edge.

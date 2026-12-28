@@ -174,14 +174,18 @@ namespace GamepadOverhaul
             g.name = "Title"; Put(g, 0f, y, 540f, 30f);
             g.GetComponent<TMP_Text>().text = says;
         }
-        private const float Row1 = -46f, Pitch = 62f;
+        private const float ListX = -153f, Row1 = -46f, Pitch = 62f;
         private static void Presets(Transform a, Transform b, Transform title, GameObject button)
         {
             Transform l = Board(a, "Slices"), r = Board(b, "Buttons");
             Heading(title, l, "WHEEL SLICES", -12f);
-            for (int i = 0; i < Plugin.Presets.Length; i++) Press(button, l, "Slice " + i, "", 0f, 0f, 420f, 42f);
-            Press(button, l, "Add", "+ Add Slice", 0f, 0f, 420f, 42f);
-            Press(button, l, "Leave", "Back", 0f, 0f, 420f, 42f);
+            for (int i = 0; i < Plugin.Presets.Length; i++) Press(button, l, "Slice " + i, "", 0f, 0f, 250f, 42f);
+            Press(button, l, "Add", "+ Add Slice", 0f, 0f, 250f, 42f);
+            Press(button, l, "Leave", "Back", 0f, 0f, 250f, 42f);
+            GameObject dial = new GameObject(Mine + "Dial", typeof(RectTransform));
+            dial.transform.SetParent(l, false);
+            Put(dial, 138f, -62f - 62f * 3f - 21f, 0f, 0f);
+            dial.transform.localScale = Vector3.one * 0.9f;
             Heading(title, r, "SIDE", -12f);
             float y = -46f;
             Grid(button, r, Logic.Sides, new[] { "Enemy", "Friendly" }, ref y);
@@ -242,14 +246,25 @@ namespace GamepadOverhaul
                     Filters.Preset p = Filters.Wheel.FirstOrDefault(x => x.Slot == i);
                     places[i].gameObject.SetActive(p != null);
                     if (p == null) continue;
-                    Put(places[i].gameObject, 0f, Row1 - Pitch * row++, 420f, 42f);
-                    places[i].GetComponentInChildren<TMP_Text>(true).text = p.Name;
+                    Put(places[i].gameObject, ListX, Row1 - Pitch * row++, 250f, 42f);
+                    TMP_Text says = places[i].GetComponentInChildren<TMP_Text>(true);
+                    if (!says.enableAutoSizing) { says.fontSizeMax = says.fontSize; says.fontSizeMin = 9f; says.enableAutoSizing = true; }
+                    says.text = p.Name;
                     places[i].targetGraphic.color = i == slot ? lit : dull;
                 }
                 add.SetActive(Filters.CanAdd);
-                if (Filters.CanAdd) Put(add, 0f, Row1 - Pitch * row++, 420f, 42f);
-                Put(leave, 0f, Row1 - Pitch * (row + 0.3f), 420f, 42f);
+                if (Filters.CanAdd) Put(add, ListX, Row1 - Pitch * row++, 250f, 42f);
+                Put(leave, ListX, Row1 - Pitch * (row + 0.3f), 250f, 42f);
                 undo.text = Filters.Added(slot) ? "Remove Slice" : "Reset Slice";
+            });
+            // The wheel as it will be, with the slice that is being changed lit up.
+            Transform wheel = Part(on.transform, Mine + "Dial");
+            Screens.Dial dial = null;
+            int drawn = -1;
+            paint.Add(delegate
+            {
+                if (dial == null || drawn != Filters.Changes) { Empty(wheel); dial = new Screens.Dial(wheel); drawn = Filters.Changes; }
+                dial.Paint(Filters.Wheel.FindIndex(p => p.Slot == slot), -1, Color.clear);
             });
             foreach (string one in Logic.Sides.Concat(Logic.Types).Concat(Logic.Kinds))
             {

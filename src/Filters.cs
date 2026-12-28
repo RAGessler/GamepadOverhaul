@@ -48,22 +48,36 @@ namespace GamepadOverhaul
 
         private static string Label(TargetListSelector_ToggleButton b) { TMPro.TMP_Text t = b.GetComponentInChildren<TMPro.TMP_Text>(true); return t == null ? b.name.ToUpperInvariant() : Logic.Button(t.text); }
 
-        // The game's own picture for it, from its panels beside the map. Null where it has none or there is more than one thing.
+        // The game's own picture for it, the ones on its buttons beside the map. By name, because the main menu has the
+        // pictures but not the buttons. Null where there is more than one thing.
         internal static Sprite Icon(Preset p)
         {
-            TargetListSelector t = SceneSingleton<TargetListSelector>.i;
-            if (p.On == null || t == null) return null;
-            string[] types = t.toggleUnitTypesItems.Select(Label).Where(p.Has).ToArray(), kinds = t.toggleVehicleTypesItems.Select(Label).Where(p.Has).ToArray();
+            if (p.On == null) return null;
+            string[] types = Logic.Types.Where(b => Logic.Lit(p.On, b)).ToArray(), kinds = Logic.Kinds.Where(b => Logic.Lit(p.On, b)).ToArray();
             if (types.Length != 1) return null;
-            if (types[0] == "GND" && kinds.Length > 0)
+            switch (types[0] != "GND" || kinds.Length == Logic.Kinds.Length ? types[0] : p.Name == AirDefences ? "R SAM" : kinds.Length == 1 ? kinds[0] : "")
             {
-                string kind = p.Name == AirDefences ? "R SAM" : kinds.Length == 1 ? kinds[0] : null;
-                TargetListSelector_ToggleButton b = t.toggleVehicleTypesItems.FirstOrDefault(x => Label(x) == kind);
-                return b == null ? null : b.GetComponentsInChildren<UnityEngine.UI.Image>(true).Select(i => i.sprite).FirstOrDefault(s => s != null && s.name.StartsWith("hudIcon"));
+                case "GND": return Picture("tankIcon");
+                case "AIR": return Picture("aircraftIcon");
+                case "BLD": return Picture("buildingIcon");
+                case "SHP": return Picture("shipIcon");
+                case "LCV": case "UGV": return Picture("hudIcon_recon_friendly");
+                case "TRUCK": return Picture("hudIcon_supply_friendly");
+                case "AFV": return Picture("hudIcon_APC_tracked_friendly");
+                case "MBT": return Picture("hudIcon_armor_friendly");
+                case "ART": return Picture("hudIcon_art_friendly");
+                case "AAA": return Picture("hudIcon_aaa_friendly");
+                case "IR SAM": case "R SAM": return Picture("hudIcon_sam_friendly");
+                case "RDR": return Picture("hudIcon_radar_friendly");
+                default: return null;
             }
-            string picture = types[0] == "GND" ? "tankIcon" : types[0] == "AIR" ? "aircraftIcon" : types[0] == "BLD" ? "buildingIcon" : types[0] == "SHP" ? "shipIcon" : null;
-            HUDOptions hud = SceneSingleton<HUDOptions>.i;
-            return picture == null || hud == null ? null : hud.GetComponentsInChildren<UnityEngine.UI.Image>(true).Select(i => i.sprite).FirstOrDefault(s => s != null && s.name == picture);
+        }
+        private static readonly Dictionary<string, Sprite> pictures = new Dictionary<string, Sprite>();
+        private static Sprite Picture(string name)
+        {
+            Sprite s;
+            if (pictures.TryGetValue(name, out s) && s != null) return s;
+            return pictures[name] = Resources.FindObjectsOfTypeAll<Sprite>().FirstOrDefault(x => x.name == name);
         }
 
         private sealed class Plan { internal readonly Dictionary<TargetListSelector_ToggleButton, bool> On = new Dictionary<TargetListSelector_ToggleButton, bool>(); }
