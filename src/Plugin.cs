@@ -10,12 +10,13 @@ namespace GamepadOverhaul
     [BepInPlugin("ragessler.gamepadoverhaul", "Gamepad Overhaul", Version)]
     public class Plugin : BaseUnityPlugin
     {
-        internal const string Version = "0.11.0";
+        internal const string Version = "0.12.0";
         internal static ManualLogSource Log;
-        internal static ConfigEntry<bool> FlightWheel, NozzlesOn, OrdersOn, MapOn, Hints, Closest, LookMark, MenusOn;
+        internal static ConfigEntry<bool> FlightWheel, ClearWheels, NozzlesOn, OrdersOn, MapOn, Hints, Closest, LookMark, MenusOn, AcceptWithA;
         internal static ConfigEntry<PadLook> Look;
         internal static ConfigEntry<NintendoButtons> Places;
-        internal static ConfigEntry<float> TextSize, MapSpeed, MapSlow, MapSnap, LookSlow, LookSnap, WheelAcross, WheelUp;
+        internal static ConfigEntry<float> TextSize, MapSpeed, MapSlow, MapSnap, LookSlow, LookSnap, WheelAcross, WheelUp, WheelSize, DoubleTap;
+        internal static ConfigEntry<WheelStick> WheelSelection;
         internal static readonly ConfigEntry<string>[] Presets = new ConfigEntry<string>[Filters.Usual.Length + Filters.Most], Icons = new ConfigEntry<string>[Filters.Usual.Length + Filters.Most];
 
         private void Awake()
@@ -26,6 +27,11 @@ namespace GamepadOverhaul
             MapSlow = Config.Bind("Map", "SlowOverUnits", 0.6f, new ConfigDescription("How much the map slows down when a unit is near the crosshair. 0 is off.", new AcceptableValueRange<float>(0f, 1f)));
             MapSnap = Config.Bind("Map", "SnapToUnits", 0.7f, new ConfigDescription("How strongly the crosshair is drawn to a unit once the stick is let go. 0 is off.", new AcceptableValueRange<float>(0f, 1.5f)));
             FlightWheel = Config.Bind("Cockpit view", "FilterWheel", true, "Hold D-pad up in flight for the filter wheel. A tap is still the next countermeasure.");
+            ClearWheels = Config.Bind("Cockpit view", "ClearWheels", true, "The game's two wheels and the filter wheel a little larger and less see-through, the names of the weapons on the weapon wheel and the one in use in yellow. Off: as the game draws them.");
+            WheelSize = Config.Bind("Cockpit view", "WheelSize", 1.25f, new ConfigDescription("How large the three wheels are with ClearWheels, against the game's.", new AcceptableValueRange<float>(1f, 1.5f)));
+            WheelSelection = Config.Bind("Cockpit view", "WheelSelection", WheelStick.Flick, "How the weapon wheel, the aircraft wheel and the filter wheel are pointed at. Hold: as the game does it, the stick is held on a slice until the button is let go. Flick: move the stick once, the choice stays when the stick is let go, and B closes the wheel without choosing.");
+            DoubleTap = Config.Bind("Extra binds", "DoubleTapTime", 0.25f, new ConfigDescription("How soon the second tap has to come, in seconds. On a button with a double tap, a single tap waits as long before it acts.", new AcceptableValueRange<float>(0.15f, 0.5f)));
+            Extras.Bind(Config);
             WheelAcross = Config.Bind("Filter wheel", "Horizontal", 0.8f, new ConfigDescription("Where the filter wheel opens in flight. -1 is the left edge, 0 the middle, 1 the right edge. On the map it is always at the crosshair.", new AcceptableValueRange<float>(-1f, 1f)));
             WheelUp = Config.Bind("Filter wheel", "Vertical", 0f, new ConfigDescription("The same from bottom (-1) to top (1).", new AcceptableValueRange<float>(-1f, 1f)));
             for (int i = 0; i < Presets.Length; i++)
@@ -50,6 +56,8 @@ namespace GamepadOverhaul
             TextSize = Config.Bind("Display", "TextSize", 1f, new ConfigDescription("Size of this mod's text. Turn it up for a TV.", new AcceptableValueRange<float>(0.6f, 2.5f)));
             Look = Config.Bind("Controller", "ButtonPictures", PadLook.Auto, "Which controller's buttons the game and this mod show. Auto: the one Steam says it is.");
             Places = Config.Bind("Controller", "NintendoButtons", NintendoButtons.SamePlaces, "On a Nintendo controller. SamePlaces: each button does what the one in the same place does on an Xbox controller. SameLetters: what the one with the same letter does. If Steam's own Use Nintendo Button Layout already puts them in their places, choose SameLetters.");
+            AcceptWithA = Config.Bind("Controller", "AcceptWithA", true, "What presses things in menus and in the panels beside the map. true: the button other games use on that controller, A on Xbox, Cross on PlayStation, A on the right with B below for back on Nintendo. false: X (Square, the left button), which also targets. In flight and on the map targets are on X either way. If Select or Back is moved to another button in the game's controls, menus go by that instead.");
+            AcceptWithA.SettingChanged += delegate { Pad.Stale = true; };
 
             Harmony h = new Harmony("ragessler.gamepadoverhaul");
             h.PatchAll(typeof(Plugin).Assembly);
@@ -63,6 +71,8 @@ namespace GamepadOverhaul
         }
     }
 
+    public enum WheelStick { Hold, Flick }
+
     // Ahead of the game's own scripts, so that they see this frame's buttons the way the map wants them.
     [DefaultExecutionOrder(-5000)]
     internal sealed class Runner : MonoBehaviour
@@ -73,6 +83,7 @@ namespace GamepadOverhaul
             try
             {
                 Pad.Read();
+                Extras.Tick();
                 FilterWheel.Tick();
                 GameWheel.Tick();
                 Nozzles.Tick();
@@ -96,7 +107,7 @@ namespace GamepadOverhaul
             quiet = Time.unscaledTime + 10f;
             Plugin.Log.LogError(ex);
         }
-        private void OnDestroy() { Placer.Stop(); Page.Save(); MapPad.Leave(); Menus.Leave(); NoCursor.Tick(); }
+        private void OnDestroy() { Touchpad.Stop(); Placer.Stop(); Page.Save(); MapPad.Leave(); Menus.Leave(); NoCursor.Tick(); }
     }
 
     // No mouse cursor while the map or a menu is on the gamepad. One place for both: when each had its own, the one that

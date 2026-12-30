@@ -20,7 +20,8 @@ namespace GamepadOverhaul
         private static CanvasGroup wheelFade;
         // The game's own: its panels and wheel, a slice of the wheel at rest and pointed at, and an icon at rest and lit.
         internal static readonly Color Dark = new Color(0.047f, 0.082f, 0.122f, 0.75f);
-        private static readonly Color sliceOff = new Color(0.047f, 0.082f, 0.122f, 0.5f), sliceOn = new Color(0.125f, 0.263f, 0.137f, 0.85f), iconOff = new Color(0.62f, 0.62f, 0.62f), iconOn = new Color(0.5f, 1f, 0.5f), white = new Color(0.92f, 0.92f, 0.92f);
+        private static readonly Color sliceOff = new Color(0.047f, 0.082f, 0.122f, 0.5f), sliceOn = new Color(0.125f, 0.263f, 0.137f, 0.85f), white = new Color(0.92f, 0.92f, 0.92f);
+        internal static readonly Color IconOff = new Color(0.62f, 0.62f, 0.62f), IconOn = new Color(0.5f, 1f, 0.5f);
         private static Canvas lightOrder;
         private static Image edge;
         private static TMP_FontAsset font;
@@ -89,7 +90,7 @@ namespace GamepadOverhaul
             RectTransform w = Holder("Wheel");
             wheel = w.gameObject;
             wheelFade = wheel.AddComponent<CanvasGroup>();
-            w.localScale = Vector3.one * Mathf.Lerp(1f, scale, 0.6f);
+            wheelFade.alpha = 0f;                         // or it shows until it has faded out, though nobody opened it
             drawn = Filters.Changes; ofGame = SceneSingleton<RadialMenuMain>.i != null;
             dial = new Dial(w);
             small = Dial.Word(w, 17f, 124f);
@@ -103,6 +104,7 @@ namespace GamepadOverhaul
             private readonly List<Image> slices = new List<Image>();
             private readonly List<Graphic> icons = new List<Graphic>();
             private readonly TextMeshProUGUI middle;
+            private readonly Image disc0;
 
             internal Dial(Transform w)
             {
@@ -113,7 +115,7 @@ namespace GamepadOverhaul
                 Image like = action == null ? null : action.GetComponent<Image>();
                 // The main menu has the pictures, but neither the ring nor the material.
                 Material light = like != null ? like.material : Additive;
-                Image under0 = Picture(w, Dark);
+                Image under0 = disc0 = Picture(w, Dark);
                 under0.sprite = disc != null ? disc.sprite : Round(false);
                 under0.rectTransform.sizeDelta = Vector2.one * Ring;
                 float each = 360f / Filters.Wheel.Count;
@@ -134,8 +136,8 @@ namespace GamepadOverhaul
                     Sprite s = Filters.Icon(Filters.Wheel[i]);
                     if (s != null)
                     {
-                        Image p = Picture(w, iconOff);
-                        p.sprite = s; p.preserveAspect = true;
+                        Image p = Picture(w, IconOff);
+                        p.sprite = Wheels.Sharp(s); p.preserveAspect = true;
                         if (light != null) p.material = light;                // the pictures are white on black, and this leaves the black out
                         p.rectTransform.sizeDelta = Vector2.one * 54f; p.rectTransform.anchoredPosition = at;
                         icons.Add(p);
@@ -161,13 +163,14 @@ namespace GamepadOverhaul
             // Which one is pointed at and which is in force, -1 for none.
             internal void Paint(int on, int set, Color warn, string says = null)
             {
+                disc0.color = Wheels.Disc(Dark);
                 for (int i = 0; i < slices.Count; i++)
                 {
-                    slices[i].color = i == on ? sliceOn : sliceOff;
-                    icons[i].color = i == on ? iconOn : i == set ? warn : iconOff; // the one in force is the colour of the line that names it
+                    slices[i].color = Wheels.Slice(i == on ? sliceOn : sliceOff, i == on);
+                    icons[i].color = i == on ? IconOn : i == set ? warn : IconOff; // the one in force is the colour of the line that names it
                 }
                 if (says != null) Put(middle, says, white);
-                else Put(middle, on < 0 ? "FILTER" : Logic.Lines(Filters.Wheel[on].Name), on < 0 ? iconOff : white);
+                else Put(middle, on < 0 ? "FILTER" : Logic.Lines(Filters.Wheel[on].Name), on < 0 ? IconOff : white);
             }
         }
 
@@ -191,7 +194,7 @@ namespace GamepadOverhaul
         }
 
         // How big the wheel is, and how far from the middle it can go and still be on the screen.
-        internal static float Radius { get { return Ring / 2f * Mathf.Lerp(1f, Plugin.TextSize.Value, 0.6f); } }
+        internal static float Radius { get { return Wheels.Of / 2f * Wheels.Size; } }
         internal static Vector2 Edge { get { return root == null ? Vector2.zero : ((RectTransform)root.transform).rect.size / 2f - new Vector2(Radius, Radius); } }
 
         internal static RectTransform Holder(string name)
@@ -352,6 +355,7 @@ namespace GamepadOverhaul
                 lightOrder.sortingOrder = Mathf.Max(500, (Menus.Active ? Menus.ListLayer : 0) + 1); // in front of an open list
             }
             DrawWheel(map, calm, warn);
+            Wheels.Draw(warn);
         }
 
         private static void DrawWheel(bool map, Color calm, Color warn)
@@ -366,6 +370,7 @@ namespace GamepadOverhaul
             if (!wheel.activeSelf) wheel.SetActive(true);
             if (!open) return;
             RectTransform w = (RectTransform)wheel.transform;
+            w.localScale = Vector3.one * Wheels.Size * Wheels.Of / Ring;  // as large as the game's two
             if (map) w.position = MapPad.Centre; else
             {
                 Vector2 edge0 = Edge;
@@ -381,10 +386,10 @@ namespace GamepadOverhaul
         {
             var h = new List<Hint>();
             Sprite cross = Pad.CrossPicture;
-            if (mode == MapPad.State.Panels) { h.Add(new Hint("Move", cross, "D-PAD")); h.Add(new Hint("Press", Pad.Main)); h.Add(new Hint("Only this one", Pad.Main).Held()); h.Add(new Hint("Back", Pad.B)); return h; }
+            if (mode == MapPad.State.Panels) { h.Add(new Hint("Move", cross, "D-PAD")); h.Add(new Hint("Press", Pad.Accept)); h.Add(new Hint("Only this one", Pad.Accept).Held()); h.Add(new Hint("Back", Pad.Back)); return h; }
             if (mode == MapPad.State.Wheel) return h; // it works as the game's own wheels do, which explain nothing either
             bool orders = !MapPad.Choosing && MapPad.Commands;
-            h.Add(new Hint(MapPad.Choosing ? (MapPad.Chosen(MapPad.Field) ? "Choose aircraft" : "Select airfield") : orders ? "Select" : "Target", Pad.Main));
+            h.Add(new Hint(MapPad.Choosing ? (MapPad.Chosen(MapPad.Field) ? "Choose aircraft" : "Select airfield") : orders ? "Select" : "Target", MapPad.Choosing && !MapPad.Commands ? Pad.Accept : Pad.Main));
             if (orders) { h.Add(new Hint("Send here", Pad.Second)); h.Add(new Hint("Halt / go on", Pad.Second).Held()); }
             if (!MapPad.Choosing) h.Add(new Hint("Drop", Pad.Cancel));
             h.Add(new Hint("Next", Pad.Before, Pad.Next));

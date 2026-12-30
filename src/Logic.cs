@@ -238,6 +238,52 @@ namespace GamepadOverhaul
         // The Xbox driver's buttons with A and B, and X and Y, changed over.
         public static ushort Crossed(ushort b) { return (ushort)((b & 0x0FFF) | ((b & 0x5000) << 1) | ((b & 0xA000) >> 1)); }
 
+        // The touchpad in a report of a PlayStation controller: 0 not pressed, 1 pressed on the left, 2 on the right, 3 in the
+        // middle if that is a button of its own, -1 a report without it. Over Bluetooth a controller may send short ones, which
+        // say that it is pressed but not where.
+        public static int Touched(byte[] r, int length, bool five, bool three = false)
+        {
+            if (r == null || length < 10) return -1;
+            bool cable = r[0] == 1 && length == 64, far = r[0] == (five ? 0x31 : 0x11);
+            if (r[0] == 1 && !cable) return (r[7] & 2) != 0 ? 1 : 0;
+            if (!cable && !far) return -1;
+            int from = cable ? 1 : five ? 2 : 3, finger = from + (five ? 32 : 34);
+            if (length < finger + 8) return -1;
+            if ((r[from + (five ? 9 : 6)] & 2) == 0) return 0;
+            if ((r[finger] & 0x80) != 0) finger += 4;                    // this finger is off it, so it is the other one
+            if ((r[finger] & 0x80) != 0) return 1;
+            int across = r[finger + 1] | (r[finger + 2] & 15) << 8;      // 1920 across
+            return three && across >= 640 && across < 1280 ? 3 : across < 960 ? 1 : 2;
+        }
+        // The controller's own two small buttons in the same report: 1 Create or Share, 2 Options.
+        public static int Small(byte[] r, int length, bool five)
+        {
+            if (r == null || length < 10) return 0;
+            bool cable = r[0] == 1 && length == 64, far = r[0] == (five ? 0x31 : 0x11);
+            int at = r[0] == 1 && !cable ? 6 : !cable && !far ? -1 : (cable ? 1 : five ? 2 : 3) + (five ? 8 : 5);
+            return at < 0 || at >= length ? 0 : (r[at] >> 4) & 3;
+        }
+
+        // Steam's own layouts have the touchpad send Back from its left half and Start from its right. Where the player has
+        // given that part of it something to do, those are taken out of what the Xbox driver says, so it does not do both.
+        public sealed class Echo
+        {
+            public const ushort Start = 0x10, Back = 0x20;
+            private int before, gone, part, at;
+            // buttons: the driver's. pressed: as Touched. small: as Small. bound: 1 left, 2 right, 4 middle. ms: a clock.
+            public ushort Heard(ushort buttons, int pressed, int small, int bound, int ms)
+            {
+                if (pressed != 0) { part = pressed; at = ms; }
+                // Steam is a step behind the controller, so a short press may be over before its button arrives.
+                else if (part != 0 && ms - at > 150) part = 0;
+                int mine = part != 0 && (bound & (1 << (part - 1))) != 0 ? (part == 1 ? Back : part == 2 ? Start : Back | Start) : 0;
+                int real = ((small & 1) != 0 ? Back : 0) | ((small & 2) != 0 ? Start : 0);
+                gone = (gone | (mine & buttons & ~before & ~real)) & buttons; // until it is let go
+                before = buttons;
+                return (ushort)(buttons & ~gone);
+            }
+        }
+
         // Cost of moving the highlight to a box dx, dy away in a direction. Negative if it is not that way.
         // wide and high are half the two boxes' sizes added up, so boxes that overlap are in the same row or column. Loose takes what is well aside too.
         public static float Step(float dx, float dy, float wide, float high, int wayX, int wayY, bool loose = false)
@@ -282,5 +328,33 @@ namespace GamepadOverhaul
         }
         // Forget the press under way, so that letting go does nothing.
         public void Drop() { spent = true; Holding = false; }
+    }
+
+    // One button with a tap, a double tap and a hold. Where a double tap is wanted, a single one is only sure after the gap.
+    internal sealed class Taps
+    {
+        private float since, until;
+        private bool on, waiting;
+        public bool Tapped, DoubleBegan, DoubleEnded, HoldBegan, HoldEnded, Doubling, Holding, Spent;
+        public void Tick(bool held, float now, float holdTime, float gap, bool twice)
+        {
+            Tapped = DoubleBegan = DoubleEnded = HoldBegan = HoldEnded = false;
+            if (waiting && now > until) { waiting = false; Tapped = true; }
+            if (held && !on)
+            {
+                on = true; Spent = false; since = now;
+                if (waiting) { waiting = false; Doubling = DoubleBegan = true; }
+            }
+            if (on && held && !Spent && !Doubling && !Holding && now - since >= holdTime) Holding = HoldBegan = true;
+            if (on && !held)
+            {
+                on = false;
+                if (Doubling) { Doubling = false; DoubleEnded = true; }
+                else if (Holding) { Holding = false; HoldEnded = true; }
+                else if (!Spent) { if (twice) { waiting = true; until = now + gap; } else Tapped = true; }
+            }
+        }
+        // Forget what is under way. A button still down counts again once it has been let go.
+        public void Drop(bool held) { Tapped = DoubleBegan = DoubleEnded = HoldBegan = HoldEnded = Doubling = Holding = waiting = false; on = Spent = held; }
     }
 }

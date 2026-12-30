@@ -46,7 +46,7 @@ namespace GamepadOverhaul
         internal static string Says { get { return Logic.Side(Plugin.WheelAcross.Value, "Left", "Right") + "\n" + Logic.Side(Plugin.WheelUp.Value, "Down", "Up"); } }
         internal static List<Hint> Hints()
         {
-            return new List<Hint> { new Hint("Move", Pad.LeftPicture, "L-STICK"), new Hint("Fine", Pad.CrossPicture, "D-PAD"), new Hint("Reset", Pad.Y), new Hint("Back", Pad.B) };
+            return new List<Hint> { new Hint("Move", Pad.LeftPicture, "L-STICK"), new Hint("Fine", Pad.CrossPicture, "D-PAD"), new Hint("Reset", Pad.Y), new Hint("Back", Pad.Back) };
         }
 
         // Each frame, whoever is moving it.
@@ -66,7 +66,7 @@ namespace GamepadOverhaul
         // The same on the gamepad, called by the menus in the place of their own frame.
         internal static void ByPad()
         {
-            if (Pad.B.Down) { Stop(); return; }
+            if (Pad.Back.Down) { Stop(); return; }
             if (Pad.Y.Down) { Reset(); return; }
             if (!known) return;
             float x = Pad.Move.x, y = Pad.Move.y, now = Time.unscaledTime;

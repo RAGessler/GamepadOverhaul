@@ -28,7 +28,7 @@ namespace GamepadOverhaul
 
         internal static void Tick(Joystick stick)
         {
-            if (stick == null) { slot = -1; next = 0f; return; }
+            if (stick == null) { slot = -1; next = 0f; Driver.At = -1; return; }
             if (Time.unscaledTime < next) return;
             next = Time.unscaledTime + 2f;
             slot = Slot(stick);
@@ -36,6 +36,7 @@ namespace GamepadOverhaul
             if (slot >= 0) look = Plugin.Look.Value != PadLook.Auto ? Plugin.Look.Value : Steam(slot);
             bool swap = look == PadLook.Nintendo && Plugin.Places.Value == NintendoButtons.SamePlaces;
             Driver.Swap(slot, swap);
+            Driver.At = slot;
             if (look == Now && swap == Swapped) return;
             Now = look; Swapped = swap;
             Plugin.Log.LogInfo("Buttons shown as " + look + (look != PadLook.Nintendo ? "" : swap ? ", in the places they have on an Xbox pad" : ", by their letters"));
@@ -109,6 +110,7 @@ namespace GamepadOverhaul
         {
             private static readonly bool[] swap = new bool[4];
             private static bool found;
+            internal static volatile int At = -1;                  // the slot of the controller in hand
             internal static void Swap(int at, bool on) { for (int i = 0; i < swap.Length; i++) swap[i] = on && found && i == at; }
 
             // Its names are scrambled anew with each version of the library, so it is known by what it calls.
@@ -149,8 +151,11 @@ namespace GamepadOverhaul
             // The buttons are the two bytes after the four that count the answers.
             private static void After(int __0, IntPtr __1, int __result)
             {
-                if (__result != 0 || __1 == IntPtr.Zero || __0 < 0 || __0 >= swap.Length || !swap[__0]) return;
-                Marshal.WriteInt16(__1, 4, unchecked((short)Logic.Crossed(unchecked((ushort)Marshal.ReadInt16(__1, 4)))));
+                if (__result != 0 || __1 == IntPtr.Zero || __0 < 0 || __0 >= swap.Length) return;
+                ushort was = unchecked((ushort)Marshal.ReadInt16(__1, 4)), now = was;
+                if (__0 == At) now = Touchpad.Heard(now);
+                if (swap[__0]) now = Logic.Crossed(now);
+                if (now != was) Marshal.WriteInt16(__1, 4, unchecked((short)now));
             }
         }
     }

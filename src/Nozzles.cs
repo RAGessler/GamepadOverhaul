@@ -24,16 +24,17 @@ namespace GamepadOverhaul
 
         internal static void Tick()
         {
-            press.Tick(Pad.Nozzle.Held, Time.unscaledTime, Mathf.Max(0.2f, PlayerSettings.pressDelay));
+            bool held = Pad.Nozzle.Held && !Extras.Takes(Pad.Nozzle);
+            press.Tick(held, Time.unscaledTime, Pad.HoldTime);
             if (!Plugin.NozzlesOn.Value || !Pad.Ready || DynamicMap.mapMaximized || MapPad.Active || Screens.Busy || !Turns(Units.Plane))
             {
                 Held = Waiting = false;
                 press.Drop();
                 return;
             }
-            Waiting = Pad.Nozzle.Held;
+            Waiting = held;
             Held = press.Holding;
-            if (press.Tapped) Pad.PassOn(Pad.Nozzle);
+            if (press.Tapped && !Extras.Passes(Pad.Nozzle)) Pad.PassOn(Pad.Nozzle);
         }
     }
 }

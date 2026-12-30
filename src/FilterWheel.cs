@@ -11,25 +11,34 @@ namespace GamepadOverhaul
         internal static bool Waiting;          // the button is held in flight, so the game must not see it yet
         internal static int Slice = -1, Drops; // what is pointed at, and how many targets that would cost
         private static readonly Press press = new Press();
-        private static bool ready, was;        // ready: the stick is not just left over from looking around
+        private static bool ready, was, extra; // ready: the stick is not just left over from looking around
+        private static float pointed;
+
+        // How all three wheels are pointed at. The game's own way: the stick is held on a slice until the button is let go,
+        // and near the middle nothing is chosen. The other way: a flick is enough, the choice stays when the stick is let go.
+        internal static bool Flick { get { return Plugin.WheelSelection.Value == WheelStick.Flick; } }
 
         internal static bool Open { get { return Flying || MapPad.Mode == MapPad.State.Wheel; } }
         internal static void Clear() { Slice = -1; Drops = 0; }
 
-        // Letting go of the stick keeps the choice.
         internal static void Point()
         {
-            int s = Logic.Slice(Pad.Look.x, Pad.Look.y, Filters.Wheel.Count, 0.45f);
+            // The game's own figures. For a flick a little more, or the stick springing back would choose the other side.
+            int s = Logic.Slice(Pad.Look.x, Pad.Look.y, Filters.Wheel.Count, Flick ? 0.45f : 0.316f);
+            if (s >= 0) pointed = Time.unscaledTime;
+            else if (!Flick && Time.unscaledTime > pointed + 0.05f) Clear();
             if (s >= 0 && s != Slice) { Slice = s; Drops = Filters.Drops(Filters.Wheel[s]); }
         }
         internal static void Set() { if (Slice >= 0) Filters.Press(Filters.Wheel[Slice]); Clear(); }
 
         internal static void Tick()
         {
-            bool can = Plugin.FlightWheel.Value && Pad.Ready && Units.Plane != null && !DynamicMap.mapMaximized && !MapPad.Active && !RadialMenuMain.IsInUse() && !Screens.Busy;
+            bool held = Pad.Filter.Held && !Extras.Takes(Pad.Filter), began = Extras.Filter && !extra, ended = !Extras.Filter && extra;
+            extra = Extras.Filter;
+            bool can = (Plugin.FlightWheel.Value || extra || ended) && Pad.Ready && Units.Plane != null && !DynamicMap.mapMaximized && !MapPad.Active && !RadialMenuMain.IsInUse() && !Screens.Busy;
             if (can && !was) Pad.Bindings();
             was = can;
-            press.Tick(Pad.Filter.Held, Time.unscaledTime, Mathf.Max(0.2f, PlayerSettings.pressDelay));
+            press.Tick(held && Plugin.FlightWheel.Value, Time.unscaledTime, Pad.HoldTime);
             if (!can)
             {
                 if (Flying) Clear();
@@ -37,16 +46,16 @@ namespace GamepadOverhaul
                 press.Drop();
                 return;
             }
-            Waiting = Pad.Filter.Held;
-            if (Pad.Filter.Down) ready = Pad.Look.magnitude < 0.3f;
+            Waiting = held && Plugin.FlightWheel.Value;
+            if (Pad.Filter.Down || began) ready = Pad.Look.magnitude < 0.3f;
             else if (!ready) ready = Pad.Look.magnitude < 0.3f;
 
-            if (press.Tapped) { if (!Pad.PassOn(Pad.Filter)) Filters.Flip(); return; }
-            if (press.HoldBegan) { Flying = true; Clear(); }
+            if (press.Tapped && !Flying) { if (!Extras.Passes(Pad.Filter) && !Pad.PassOn(Pad.Filter)) Filters.Flip(); return; }
+            if (press.HoldBegan || began) { Flying = true; Clear(); }
             if (!Flying) return;
             if (Pad.Cancel.Down) { Flying = false; Clear(); press.Drop(); }
-            else if (press.HoldEnded) { Set(); Flying = false; }
-            else if (ready) Point();
+            else if (press.HoldEnded || ended) { Set(); Flying = false; }
+            else if (ready || !Flick) Point();
         }
     }
 }

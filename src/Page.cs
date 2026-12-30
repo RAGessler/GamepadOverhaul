@@ -17,33 +17,77 @@ namespace GamepadOverhaul
         private const string Tab = "GamepadOverhaulButton";
         private sealed class Row
         {
-            internal string Text;
-            internal ConfigEntryBase Entry;
+            internal string Text, Key;
+            internal ConfigEntryBase Entry;             // this mod's own. Null: the setting is the game's
+            internal Func<object> Get;
+            internal Action<object> Put;
             internal float Least, Most;                 // for a slider in steps of five percent
-            internal bool Look;                         // for the list of the kinds of controller
-            internal bool Ticks { get { return Entry is ConfigEntry<bool> || Entry is ConfigEntry<NintendoButtons>; } }
-            internal string Name { get { return "GamepadOverhaul " + Entry.Definition.Section + " " + Entry.Definition.Key; } }
+            internal Func<List<string>> Names;          // for a list: what there is to choose from, by number
+            internal bool Look { get { return Names != null; } }
+            internal bool Ticks;
+            internal bool Time;                         // in seconds, not percent
+            internal Func<bool> Can;                    // for a tick that only some controllers have a use for. Null: always
+            internal string Name { get { return "GamepadOverhaul " + Key; } }
         }
-        private static Row Share(string text, ConfigEntry<float> e, float least, float most) { return new Row { Text = text, Entry = e, Least = least, Most = most }; }
-        private static Row Tick(string text, ConfigEntryBase e) { return new Row { Text = text, Entry = e }; }
-        private static Row[] left, right;
-        private static IEnumerable<Row> Rows { get { return left.Concat(right); } }
+        private static Row Own(string text, ConfigEntryBase e) { return new Row { Text = text, Entry = e, Key = e.Definition.Section + " " + e.Definition.Key, Get = () => e.BoxedValue, Put = v => Put(e, v) }; }
+        private static Row Share(string text, ConfigEntry<float> e, float least, float most) { Row r = Own(text, e); r.Least = least; r.Most = most; return r; }
+        private static Row Tick(string text, ConfigEntry<bool> e) { Row r = Own(text, e); r.Ticks = true; return r; }
+        private static Row List(string text, ConfigEntryBase e, Func<List<string>> names)
+        {
+            Row r = Own(text, e);
+            r.Names = names; r.Get = () => Convert.ToInt32(e.BoxedValue); r.Put = v => Put(e, Enum.ToObject(e.SettingType, v));
+            return r;
+        }
+        // One of the game's own settings that matter on a gamepad, so that they are all in one place. It is the same one as
+        // on the game's page, not a copy: what is changed here is changed there, and saved where the game saves it.
+        private static Row Game(string text, string field, string saved)
+        {
+            System.Reflection.FieldInfo f = AccessTools.Field(typeof(PlayerSettings), field);
+            if (f == null) throw new Exception("the game has no setting " + field);
+            return new Row { Text = text, Key = "Game " + saved, Ticks = f.FieldType == typeof(bool), Get = () => f.GetValue(null), Put = v =>
+            {
+                if (Equals(f.GetValue(null), v)) return;
+                f.SetValue(null, v);
+                if (v is float) PlayerPrefs.SetFloat(saved, (float)v); else PlayerPrefs.SetInt(saved, v is bool ? ((bool)v ? 1 : 0) : (int)v);
+                unsaved = Time.unscaledTime;
+            } };
+        }
+        private static Row Game(string text, string field, string saved, float least, float most) { Row r = Game(text, field, saved); r.Least = least; r.Most = most; return r; }
+        private static Row[] left, right, timing;
+        private static IEnumerable<Row> Rows { get { return left.Concat(right).Concat(timing); } }
         private static void List()
         {
+            Row places = Own("Swap A/B and X/Y (Nintendo)", Plugin.Places);
+            places.Ticks = true; places.Can = () => Kind.Now == PadLook.Nintendo; places.Get = () => Plugin.Places.Value == NintendoButtons.SamePlaces; places.Put = v => Put(Plugin.Places, (bool)v ? NintendoButtons.SamePlaces : NintendoButtons.SameLetters);
+            // The game's Allow Controller Menu Navigation and this mod's frame are one question: who moves through the menus?
+            Row game = Game("", "controllerMenuNavigation", "ControllerMenuNavigation");
+            Row menus = new Row { Text = "Menu Navigation", Key = "Menus Navigation", Names = () => new List<string> { "Highlight Frame", "Game Default", "Off" }, Get = () => !PlayerSettings.controllerMenuNavigation ? 2 : Plugin.MenusOn.Value ? 0 : 1,
+                Put = v => { game.Put((int)v != 2); if ((int)v != 2) Put(Plugin.MenusOn, (int)v == 0); } };
+            Row radial = Game("Radial Menu", "radialControl", "RadialControl");
+            radial.Names = () => new List<string> { "Axis", "Mouse", "Buttons" };
             left = new[]
             {
                 Share("Map Sensitivity", Plugin.MapSpeed, 0.3f, 3f), Share("Map Target Slowdown", Plugin.MapSlow, 0f, 1f), Share("Map Target Snap", Plugin.MapSnap, 0f, 1.5f),
+                Tick("Map Unit Orders", Plugin.OrdersOn), Tick("Gamepad Map Controls", Plugin.MapOn), Game("Weapon Safety Lock on Map", "menuWeaponSafety", "MenuWeaponSafety"),
+                Game("View Motion Sensitivity", "viewSensitivity", "ViewSensitivity", 0.1f, 1f), Game("View Smoothing", "viewSmoothing", "ViewSmoothing", 0f, 1f), Game("Invert Pitch for View Controls", "viewInvertPitch", "ViewInvertPitch"),
                 Share("View Target Slowdown", Plugin.LookSlow, 0f, 1f), Share("View Target Snap", Plugin.LookSnap, 0f, 1f),
                 Tick("Highlight Target in View", Plugin.LookMark), Tick("Prioritize Centered Target", Plugin.Closest)
             };
             right = new[]
             {
-                new Row { Text = "Button Icons", Entry = Plugin.Look, Look = true }, Tick("Swap A/B and X/Y (Nintendo)", Plugin.Places),
-                Tick("Show Button Prompts", Plugin.Hints), Share("Text Scaling", Plugin.TextSize, 0.6f, 2.5f),
-                Tick("In-Flight Filter Wheel", Plugin.FlightWheel),
-                Tick("Right Stick Nozzle Control", Plugin.NozzlesOn), Tick("Map Unit Orders", Plugin.OrdersOn)
+                // Auto says which controller it found, and that may change.
+                List("Button Icons", Plugin.Look, () => Enum.GetValues(typeof(PadLook)).Cast<PadLook>().Select(l => Logic.Called(l, Kind.Now)).ToList()), places, Tick("Accept with A or Cross", Plugin.AcceptWithA),
+                Tick("Show Button Prompts", Plugin.Hints), Share("Gamepad Text Scaling", Plugin.TextSize, 0.6f, 2.5f), menus,
+                Tick("In-Flight Filter Wheel", Plugin.FlightWheel), radial, List("Wheel Selection", Plugin.WheelSelection, () => new List<string> { "Hold Stick", "Flick Stick" }),
+                Tick("High Contrast Wheels", Plugin.ClearWheels), Share("Wheel Size", Plugin.WheelSize, 1f, 1.5f),
+                Tick("Right Stick Nozzle Control", Plugin.NozzlesOn), Game("Invert Collective Throttle", "invertCollective", "InvertCollective")
             };
+            timing = new[] { Share("Double Tap Time", Plugin.DoubleTap, 0.15f, 0.5f), Game("Button Hold Delay", "pressDelay", "PressDelay", 0.05f, 1.25f) };
+            foreach (Row r in timing) r.Time = true;
         }
+        // The settings are up. Whoever turns the frame off there on a gamepad can still turn it on again.
+        private static SettingsMenu shown;
+        internal static bool Open { get { return shown != null && shown.isActiveAndEnabled; } }
 
         private static GameObject page;                 // as it is before it is opened, kept out of sight
         private static GameObject open;
@@ -58,6 +102,7 @@ namespace GamepadOverhaul
         {
             private static void Prefix(SettingsMenu __instance)
             {
+                shown = __instance;
                 try { AddTab(__instance); }
                 catch (Exception ex) { Plugin.Log.LogError(ex); }
             }
@@ -108,7 +153,10 @@ namespace GamepadOverhaul
                 a2.name = Mine + "SlicePanel"; b2.name = Mine + "ButtonPanel";
                 Transform c2 = Object.Instantiate(b.gameObject, b.parent).transform;
                 c2.name = Mine + "IconPanel";
+                Transform a3 = Object.Instantiate(a.gameObject, a.parent).transform, b3 = Object.Instantiate(b.gameObject, b.parent).transform;
+                a3.name = Mine + "SpotPanel"; b3.name = Mine + "BindPanel";
                 Presets(a2, b2, title, button);
+                Binds(a3, b3, title, button, bar, tick, drop);
                 IconPage(c2, title, button);
                 Fill(a, "MAP AND TARGETING", left, title, bar, tick, drop);
                 Fill(b, "CONTROLLER SETTINGS", right, title, bar, tick, drop);
@@ -123,15 +171,15 @@ namespace GamepadOverhaul
                 Object.DestroyImmediate(reset.GetComponent<SettingsMenuButton>());
                 RectTransform r = (RectTransform)reset.transform;
                 r.anchorMin = r.anchorMax = r.pivot = new Vector2(0.5f, 0.5f);
-                r.anchoredPosition = new Vector2(365f, 0f);
-                r.sizeDelta = new Vector2(345f, 40f);
+                r.anchoredPosition = new Vector2(441f, 0f);
+                r.sizeDelta = new Vector2(284f, 40f);
                 TMP_Text says = reset.GetComponentInChildren<TMP_Text>(true);
                 says.text = Restore;
                 says.textWrappingMode = TextWrappingModes.NoWrap;
-                foreach (string n in new[] { "Presets|Filter Wheel Presets|-365", "Position|Filter Wheel Position|0", "Leave|< Back to Gamepad Settings|0" })
+                foreach (string n in new[] { "Presets|Filter Wheel Presets|-147", "Position|Filter Wheel Position|147", "Binds|Extra Button Binds|-441", "Leave|< Back to Gamepad Settings|0" })
                 {
                     string[] p = n.Split('|');
-                    RectTransform k = (RectTransform)Press(button, old, p[0], p[1], 0f, 0f, p[0] == "Leave" ? 360f : 345f, 40f).transform;
+                    RectTransform k = (RectTransform)Press(button, old, p[0], p[1], 0f, 0f, p[0] == "Leave" ? 360f : 284f, 40f).transform;
                     k.anchorMin = k.anchorMax = k.pivot = new Vector2(0.5f, 0.5f);
                     k.anchoredPosition = new Vector2(int.Parse(p[2]), 0f);
                 }
@@ -140,7 +188,7 @@ namespace GamepadOverhaul
             }
             finally { if (page == null) Object.Destroy(shelf); }
         }
-        private const string Restore = "Restore Defaults";
+        private const string Restore = "Restore Mod Defaults";
 
         // ---- the filters on the wheel, in the place of the settings ----
 
@@ -235,28 +283,18 @@ namespace GamepadOverhaul
         }
         private static void UsePresets(GameObject on)
         {
-            GameObject[] settings = { Part(on.transform, "CameraPanel").gameObject, Part(on.transform, "KillFeedPanel").gameObject, Part(on.transform, "GamepadOverhaulDefaults").gameObject, Part(on.transform, Mine + "Presets").gameObject, Part(on.transform, Mine + "Position").gameObject };
-            GameObject[] filters = { Part(on.transform, Mine + "SlicePanel").gameObject, Part(on.transform, Mine + "ButtonPanel").gameObject, Part(on.transform, Mine + "Leave").gameObject };
-            TMP_Text head = Part(on.transform, "UnitsHeader").GetComponent<TMP_Text>(), undo = Part(on.transform, Mine + "Reset").GetComponentInChildren<TMP_Text>(true);
-            string title = head.text;
+            GameObject filterPanel = Part(on.transform, Mine + "ButtonPanel").gameObject;
+            TMP_Text undo = Part(on.transform, Mine + "Reset").GetComponentInChildren<TMP_Text>(true);
             Graphic plain = Part(on.transform, Mine + "Add").GetComponent<Button>().targetGraphic;
             Color dull = plain.color;
             slot = 0;
             var paint = new List<Action>();
             Action draw = delegate { foreach (Action p in paint) p(); };
             GameObject iconPanel = Part(on.transform, Mine + "IconPanel").gameObject;
-            Action<bool> choose = delegate(bool to) { iconPanel.SetActive(to); filters[1].SetActive(!to); };
-            Action<bool> turn = delegate(bool to)
-            {
-                iconPanel.SetActive(false);
-                foreach (GameObject g in settings) g.SetActive(!to);
-                foreach (GameObject g in filters) g.SetActive(to);
-                head.text = to ? "FILTER WHEEL PRESETS" : title;
-                draw();
-            };
+            Action<bool> choose = delegate(bool to) { iconPanel.SetActive(to); filterPanel.SetActive(!to); };
             var places = new List<Button>();
-            Knob(on, "Presets", delegate { turn(true); Menus.Onto(places[slot].gameObject); });
-            Knob(on, "Leave", delegate { turn(false); });
+            Knob(on, "Presets", delegate { Turn(on, 1); draw(); Menus.Onto(places[slot].gameObject); });
+            Knob(on, "Leave", delegate { Turn(on, 0); });
             Material light = Screens.Additive;
             foreach (string one in new[] { Filters.Auto, Filters.ByName }.Concat(Filters.Pictures))
             {
@@ -318,38 +356,194 @@ namespace GamepadOverhaul
                 Button k = Knob(on, "Filter " + which, delegate { Filters.Change(slot, which); draw(); });
                 paint.Add(delegate { k.targetGraphic.color = Logic.Lit(Filters.Wheel.First(p => p.Slot == slot).On, which) ? lit : dull; });
             }
-            turn(false);
+            draw();
         }
+        // Which of its three sides the page shows: the settings, the filters on the wheel or the extra binds.
+        private static readonly string[][] sides =
+        {
+            new[] { "CameraPanel", "KillFeedPanel", "GamepadOverhaulDefaults", Mine + "Presets", Mine + "Position", Mine + "Binds" },
+            new[] { Mine + "SlicePanel", Mine + "ButtonPanel" }, new[] { Mine + "SpotPanel", Mine + "BindPanel" }
+        };
+        private static void Turn(GameObject on, int side)
+        {
+            Part(on.transform, Mine + "IconPanel").gameObject.SetActive(false);
+            for (int i = 0; i < sides.Length; i++) foreach (string s in sides[i]) Part(on.transform, s).gameObject.SetActive(i == side);
+            Part(on.transform, Mine + "Leave").gameObject.SetActive(side != 0);
+            Part(on.transform, "UnitsHeader").GetComponent<TMP_Text>().text = side == 0 ? "GAMEPAD OVERHAUL " + Plugin.Version : side == 1 ? "FILTER WHEEL PRESETS" : "EXTRA BUTTON BINDS";
+        }
+
+        // ---- what a double tap and a hold do, button by button ----
+
+        private static TMP_Text Line(Transform title, Transform on, string name, string says, float x, float y, float wide, float high, TextAlignmentOptions how, float size)
+        {
+            GameObject g = Object.Instantiate(title.gameObject, on);
+            g.name = Mine + name; Put(g, x, y, wide, high);
+            TMP_Text t = g.GetComponent<TMP_Text>();
+            t.text = says; t.raycastTarget = false; t.alignment = how; t.enableAutoSizing = true; t.fontSizeMax = size; t.fontSizeMin = 9f; t.textWrappingMode = TextWrappingModes.Normal; t.overflowMode = TextOverflowModes.Truncate;
+            return t;
+        }
+        private static void Binds(Transform a, Transform b, Transform title, GameObject button, Transform bar, Transform tick, TMP_Dropdown drop)
+        {
+            Transform l = Board(a, "Spots"), r = Board(b, "Binds");
+            Heading(title, l, "BUTTON", -12f);
+            for (int i = 0; i < Extras.Spots.Length; i++)
+            {
+                // Two beside each other, with its picture on the left. The parts of a touchpad have none and share the last
+                // row, as they lie on the pad.
+                Extras.Spot s = Extras.Spots[i];
+                int first = Array.FindIndex(Extras.Spots, x => x.Free);
+                float x0 = s.Free ? (i - first - 1) * 178f : i % 2 == 0 ? -134f : 134f, y0 = -46f - (s.Free ? (first + 1) / 2 : i / 2) * 46f;
+                TMP_Text t = Press(button, l, "Spot " + s.Name, s.Free ? s.Title.Replace("Touchpad", "Pad") : s.Title, x0, y0, s.Free ? 170f : 256f, 40f).GetComponentInChildren<TMP_Text>(true);
+                t.margin = new Vector4(s.Free ? 4f : 44f, 0f, 4f, 0f);
+                t.fontSizeMax = t.fontSize; t.fontSizeMin = 9f; t.enableAutoSizing = true;
+            }
+            Heading(title, l, "ACTIVE BINDS", -462f);
+            Line(title, l, "Active", "", 0f, -496f, 524f, 180f, TextAlignmentOptions.TopLeft, 18f);
+            Heading(title, r, "", -12f);
+            string[] names = { "Tap", "Double Tap", "Hold" };
+            for (int i = 0; i < 3; i++) Line(title, r, "Says " + i, names[i], -174f, -56f - i * 84f, 176f, 40f, TextAlignmentOptions.Left, 20f);
+            Line(title, r, "Does", "", 92f, -56f, 340f, 40f, TextAlignmentOptions.Center, 20f);
+            for (int i = 0; i < 3; i++)
+            {
+                GameObject g = Object.Instantiate(drop.gameObject, r);
+                g.name = Mine + "Choice " + i; Put(g, 92f, -56f - i * 84f, 340f, 40f);
+                g.GetComponent<TMP_Dropdown>().onValueChanged = new TMP_Dropdown.DropdownEvent();
+                Line(title, r, "Why " + i, "", 92f, -56f - i * 84f, 340f, 40f, TextAlignmentOptions.Center, 16f);
+            }
+            Line(title, r, "Tip", "", 0f, -270f, 524f, 54f, TextAlignmentOptions.Center, 16f);
+            Heading(title, r, "TIMING", -330f);
+            for (int i = 0; i < timing.Length; i++) Put(Make(timing[i], r, bar, tick, drop), 0f, -362f - i * 50f, 524f, 48f);
+            Line(title, r, "Note", "Extra binds work in flight. On a button with a double tap, a single tap waits for the Double Tap Time.", 0f, -474f, 524f, 60f, TextAlignmentOptions.Top, 16f);
+            Heading(title, r, "NORMAL BINDS", -556f);
+            Press(button, r, "Controls", "Open Control Bindings Menu", 0f, -592f, 420f, 42f);
+        }
+        // The buttons of the controller in the list of the binds: one of them may be called Back.
+        internal static bool Names(GameObject g) { return g.name.StartsWith(Mine + "Spot "); }
+        private static int spot;
+        private static Action drawBinds;
+        private static GameObject binds;
+        private static void UseBinds(GameObject on)
+        {
+            Color dull = Part(on.transform, Mine + "Add").GetComponent<Button>().targetGraphic.color;
+            Func<string, TMP_Text> text = n => Part(on.transform, Mine + n).GetComponent<TMP_Text>();
+            TMP_Text head = Part(Part(on.transform, Mine + "BindPanel"), "Title").GetComponent<TMP_Text>(), does = text("Does"), tip = text("Tip"), active = text("Active");
+            TMP_Text[] why = { null, text("Why 1"), text("Why 2") };
+            TMP_Dropdown[] lists = { Part(on.transform, Mine + "Choice 0").GetComponent<TMP_Dropdown>(), Part(on.transform, Mine + "Choice 1").GetComponent<TMP_Dropdown>(), Part(on.transform, Mine + "Choice 2").GetComponent<TMP_Dropdown>() };
+            Extras.Act[] acts = Extras.Acts;
+            binds = Part(on.transform, Mine + "BindPanel").gameObject;
+            var places = new List<Button>();
+            var pictures = new List<Image>();
+            bool drawing = false;
+            Action draw = null;
+            for (int i = 0; i < Extras.Spots.Length; i++)
+            {
+                int mine = i;
+                Button k = Knob(on, "Spot " + Extras.Spots[i].Name, delegate { spot = mine; draw(); });
+                places.Add(k);
+                Image p = Screens.Picture(k.transform, Color.white);
+                p.preserveAspect = true;
+                p.rectTransform.anchorMin = p.rectTransform.anchorMax = new Vector2(0f, 0.5f);
+                p.rectTransform.anchoredPosition = new Vector2(26f, 0f); p.rectTransform.sizeDelta = new Vector2(30f, 30f);
+                pictures.Add(p);
+            }
+            for (int i = 0; i < 3; i++)
+            {
+                int which = i;
+                lists[i].onValueChanged.AddListener(delegate(int v)
+                {
+                    if (drawing) return;
+                    Extras.Spot s = Extras.Spots[spot];
+                    Put(which == 0 ? s.Once : which == 1 ? s.Twice : s.Long, v <= 0 ? "" : acts[v - 1].Id);
+                    draw();
+                });
+            }
+            draw = drawBinds = delegate
+            {
+                drawing = true;
+                try
+                {
+                    var set = new List<string>();
+                    for (int i = 0; i < places.Count; i++)
+                    {
+                        Extras.Spot s = Extras.Spots[i];
+                        places[i].gameObject.SetActive(!s.Free || Touchpad.There);
+                        places[i].targetGraphic.color = i == spot ? lit : dull;
+                        places[i].GetComponentInChildren<TMP_Text>(true).text = s.Free ? Titled(s).Replace("Touchpad", "Pad") : Titled(s);
+                        pictures[i].sprite = Pad.Picture(s.Key);
+                        pictures[i].enabled = pictures[i].sprite != null;
+                        if (s.Free && !Touchpad.There) continue;
+                        if (s.OnOnce != null) set.Add(Titled(s) + ": " + s.OnOnce.Says);
+                        if (s.OnTwice != null) set.Add("Double Tap " + Titled(s) + ": " + s.OnTwice.Says);
+                        if (s.OnLong != null) set.Add("Hold " + Titled(s) + ": " + s.OnLong.Says);
+                    }
+                    active.text = set.Count == 0 ? "None" : string.Join("\n", set.ToArray());
+                    if (Extras.Spots[spot].Free && !Touchpad.There) spot = 0;
+                    Extras.Spot now = Extras.Spots[spot];
+                    head.text = Titled(now).ToUpperInvariant();
+                    does.text = now.Free ? "" : Extras.Tap(now);
+                    string own = Extras.Held(now);
+                    tip.text = Extras.Tip(now, Titled) ?? "";
+                    for (int i = 0; i < 3; i++)
+                    {
+                        bool can = i == 0 ? now.Free : !now.Never && (i == 1 || !now.AtOnce);
+                        lists[i].gameObject.SetActive(can);
+                        if (i > 0) why[i].text = can ? "" : now.Never ? "Reserved for " + Extras.Called(now.Kept) : "No hold: works while held down";
+                        if (lists[i].IsExpanded) continue;
+                        List<string> names = new[] { i == 2 && own != null ? "Default (" + own + ")" : "None" }.Concat(acts.Select(a => a.Says)).ToList();
+                        if (!lists[i].options.Select(o => o.text).SequenceEqual(names)) { lists[i].ClearOptions(); lists[i].AddOptions(names); }
+                        lists[i].SetValueWithoutNotify(Array.IndexOf(acts, i == 0 ? now.OnOnce : i == 1 ? now.OnTwice : now.OnLong) + 1);
+                    }
+                }
+                finally { drawing = false; }
+            };
+            Knob(on, "Controls", delegate { GameplayUI ui = SceneSingleton<GameplayUI>.i; if (ui != null) ui.menuCanvas.enabled = false; GameManager.controlMapper.Open(); }); // as the game's button does
+            Knob(on, "Binds", delegate { Turn(on, 2); draw(); Menus.Onto(places[spot].gameObject); });
+            draw();
+        }
+        // As it is called on the controller in hand.
+        private static string Titled(Extras.Spot s) { return Logic.Name(s.Title, Kind.Now, Kind.Swapped); }
         private static void Empty(Transform t) { for (int i = t.childCount - 1; i >= 0; i--) Object.DestroyImmediate(t.GetChild(i).gameObject); }
         private static void Fill(Transform panel, string name, Row[] rows, Transform title, Transform bar, Transform tick, TMP_Dropdown drop)
         {
             GameObject head = Object.Instantiate(title.gameObject, panel);
             head.name = "Title";
             head.GetComponent<TMP_Text>().text = name;
+            // Closer together than the game has them, so that all of them are in the box.
+            VerticalLayoutGroup lines = panel.GetComponent<VerticalLayoutGroup>();
+            if (lines != null) lines.spacing = 0f;
             foreach (Row row in rows)
             {
-                GameObject g = Object.Instantiate(row.Ticks ? tick.gameObject : bar.gameObject, panel);
-                g.name = row.Name;
-                Text label = Part(g.transform, "Label").GetComponent<Text>();
-                label.text = row.Text;
-                label.horizontalOverflow = HorizontalWrapMode.Overflow;
-                Slider s = g.GetComponentInChildren<Slider>(true);
-                if (row.Look)
-                {
-                    // One of the game's lists in the place of the slider.
-                    RectTransform was = (RectTransform)s.transform, now = (RectTransform)Object.Instantiate(drop.gameObject, was.parent).transform;
-                    now.name = "List";
-                    now.SetSiblingIndex(was.GetSiblingIndex());
-                    now.anchorMin = was.anchorMin; now.anchorMax = was.anchorMax; now.pivot = was.pivot;
-                    now.anchoredPosition = was.anchoredPosition; now.sizeDelta = new Vector2(was.sizeDelta.x, 40f);
-                    now.GetComponent<TMP_Dropdown>().onValueChanged = new TMP_Dropdown.DropdownEvent();
-                    Object.DestroyImmediate(s.gameObject);
-                    continue;
-                }
-                if (s != null) { s.onValueChanged = new Slider.SliderEvent(); s.gameObject.name = "Slider"; }
-                Toggle t = g.GetComponentInChildren<Toggle>(true);
-                if (t != null) { t.onValueChanged = new Toggle.ToggleEvent(); t.gameObject.name = "Toggle"; }
+                GameObject g = Make(row, panel, bar, tick, drop);
+                RectTransform r = (RectTransform)g.transform;
+                r.sizeDelta = new Vector2(r.sizeDelta.x, 47f);
+                LayoutElement e = g.GetComponent<LayoutElement>() ?? g.AddComponent<LayoutElement>();
+                e.minHeight = e.preferredHeight = 47f;
             }
+        }
+        private static GameObject Make(Row row, Transform panel, Transform bar, Transform tick, TMP_Dropdown drop)
+        {
+            GameObject g = Object.Instantiate(row.Ticks ? tick.gameObject : bar.gameObject, panel);
+            g.name = row.Name;
+            Text label = Part(g.transform, "Label").GetComponent<Text>();
+            label.text = row.Text;
+            label.horizontalOverflow = HorizontalWrapMode.Overflow;
+            Slider s = g.GetComponentInChildren<Slider>(true);
+            if (row.Look)
+            {
+                // One of the game's lists in the place of the slider.
+                RectTransform was = (RectTransform)s.transform, now = (RectTransform)Object.Instantiate(drop.gameObject, was.parent).transform;
+                now.name = "List";
+                now.SetSiblingIndex(was.GetSiblingIndex());
+                now.anchorMin = was.anchorMin; now.anchorMax = was.anchorMax; now.pivot = was.pivot;
+                now.anchoredPosition = was.anchoredPosition; now.sizeDelta = new Vector2(was.sizeDelta.x, 40f);
+                now.GetComponent<TMP_Dropdown>().onValueChanged = new TMP_Dropdown.DropdownEvent();
+                Object.DestroyImmediate(s.gameObject);
+                return g;
+            }
+            if (s != null) { s.onValueChanged = new Slider.SliderEvent(); s.gameObject.name = "Slider"; }
+            Toggle t = g.GetComponentInChildren<Toggle>(true);
+            if (t != null) { t.onValueChanged = new Toggle.ToggleEvent(); t.gameObject.name = "Toggle"; }
+            return g;
         }
 
         [HarmonyPatch(typeof(SettingsMenu), "OpenMenu")]
@@ -376,8 +570,16 @@ namespace GamepadOverhaul
                 Toggle c = row.Look ? null : t.GetComponentInChildren<Toggle>(true); // a list has some of its own
                 if (c != null)
                 {
-                    show[row] = delegate { c.isOn = On(row.Entry); };
-                    c.onValueChanged.AddListener(v => { if (!showing) Set(row, row.Entry is ConfigEntry<bool> ? (object)v : v ? NintendoButtons.SamePlaces : NintendoButtons.SameLetters); });
+                    Text named = Part(t, "Label").GetComponent<Text>();
+                    Color full = named.color;
+                    show[row] = delegate
+                    {
+                        c.isOn = (bool)row.Get();
+                        if (row.Can == null) return;
+                        c.interactable = row.Can();
+                        named.color = c.interactable ? full : new Color(full.r, full.g, full.b, full.a * 0.4f);
+                    };
+                    c.onValueChanged.AddListener(v => { if (!showing) Set(row, v); });
                     continue;
                 }
                 if (row.Look)
@@ -385,12 +587,11 @@ namespace GamepadOverhaul
                     TMP_Dropdown d = t.GetComponentInChildren<TMP_Dropdown>(true);
                     show[row] = delegate
                     {
-                        // Auto says which controller it found, and that may change.
-                        List<string> names = Enum.GetValues(typeof(PadLook)).Cast<PadLook>().Select(l => Logic.Called(l, Kind.Now)).ToList();
+                        List<string> names = row.Names();
                         if (!d.options.Select(o => o.text).SequenceEqual(names)) { d.ClearOptions(); d.AddOptions(names); }
-                        d.SetValueWithoutNotify((int)Plugin.Look.Value);
+                        if (!d.IsExpanded) d.SetValueWithoutNotify((int)row.Get());
                     };
-                    d.onValueChanged.AddListener(v => { if (!showing) Set(row, (PadLook)v); });
+                    d.onValueChanged.AddListener(v => { if (!showing) Set(row, v); });
                     continue;
                 }
                 Text says = Part(t, "sliderLabel").GetComponent<Text>();
@@ -402,8 +603,9 @@ namespace GamepadOverhaul
                 showing = false;
                 show[row] = delegate
                 {
-                    s.value = Steps(((ConfigEntry<float>)row.Entry).Value);
-                    says.text = Logic.Percent(((ConfigEntry<float>)row.Entry).Value);
+                    float v = (float)row.Get();
+                    s.value = Steps(v);
+                    says.text = row.Time ? v.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) + " s" : Logic.Percent(v);
                 };
                 s.onValueChanged.AddListener(v => { if (!showing) Set(row, v / 20f); });
             }
@@ -415,16 +617,22 @@ namespace GamepadOverhaul
             {
                 if (Time.unscaledTime > sure) { sure = Time.unscaledTime + 4f; again.text = "Press Again to Confirm"; return; }
                 sure = 0f;
-                foreach (Row row in Rows) Set(row, row.Entry.DefaultValue);
+                foreach (Row row in Rows) if (row.Entry != null) Put(row.Entry, row.Entry.DefaultValue); // the game's own have their page
+                Put(Plugin.MenusOn, Plugin.MenusOn.DefaultValue);
+                Kind.Again();
+                Show();
                 foreach (ConfigEntry<string> p in Plugin.Presets.Concat(Plugin.Icons)) p.Value = (string)p.DefaultValue;
                 Put(Plugin.WheelAcross, Plugin.WheelAcross.DefaultValue); Put(Plugin.WheelUp, Plugin.WheelUp.DefaultValue);
+                Extras.Reset();
+                if (drawBinds != null) drawBinds();
             });
             Knob(on, "Position", delegate { Placer.Start(Object.FindFirstObjectByType<SettingsMenu>(), knob); });
             UsePresets(on);
+            UseBinds(on);
+            Turn(on, 0);
             Show();
         }
         private static int Steps(float v) { return Mathf.RoundToInt(v * 20f); }
-        private static bool On(ConfigEntryBase e) { ConfigEntry<bool> b = e as ConfigEntry<bool>; return b != null ? b.Value : ((ConfigEntry<NintendoButtons>)e).Value == NintendoButtons.SamePlaces; }
         private static void Show()
         {
             showing = true;
@@ -434,8 +642,8 @@ namespace GamepadOverhaul
         // At once in the game, in the file when it has settled: a slider goes through many values.
         private static void Set(Row row, object to)
         {
-            Put(row.Entry, to);
-            if (row.Look || row.Entry == Plugin.Places) Kind.Again();
+            row.Put(to);
+            if (row.Entry != null && (row.Entry == Plugin.Look || row.Entry == Plugin.Places)) Kind.Again();
             Show();
         }
         internal static void Put(ConfigEntryBase entry, object to)
@@ -454,6 +662,7 @@ namespace GamepadOverhaul
             if (open == null || Time.unscaledTime < nextLook) return;
             nextLook = Time.unscaledTime + 0.3f;
             Show(); // which controller it is may have changed
+            if (drawBinds != null && binds != null && binds.activeInHierarchy) drawBinds();
             if (again != null) again.text = Time.unscaledTime < sure ? "Press Again to Confirm" : Restore;
         }
         internal static void Save()
@@ -461,6 +670,7 @@ namespace GamepadOverhaul
             if (unsaved < 0f) return;
             unsaved = -1f;
             Plugin.Look.ConfigFile.Save();
+            PlayerPrefs.Save();
         }
     }
 }

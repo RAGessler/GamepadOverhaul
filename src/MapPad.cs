@@ -53,27 +53,28 @@ namespace GamepadOverhaul
                 wheel.Drop();
             }
             wasOpen = open;
-            if (!open || Screens.Busy) { if (Active) Leave(); Pad.Block(false, false); wheel.Tick(Pad.MapFilter.Held, Time.unscaledTime, 0.3f); return; }
+            if (!open || Screens.Busy) { if (Active) Leave(); Pad.Block(false, false); wheel.Tick(Pad.MapFilter.Held, Time.unscaledTime, Pad.HoldTime); return; }
 
-            hand.Tick(Pad.Look.magnitude > 0.4f || Pad.MapFilter.Down || Pad.Before.Down || Pad.Next.Down || Pad.ZoomIn.Down || Pad.ZoomOut.Down || Pad.Panels.Down || (Mode == State.Panels && (Pad.Left.Down || Pad.Right.Down || Pad.Above.Down || Pad.Below.Down)) || ((Pad.Main.Down || Pad.Second.Down) && Pad.LastUsed));
-            if (hand.Mouse) { if (Active) Leave(); Pad.Block(false, false); wheel.Tick(Pad.MapFilter.Held, Time.unscaledTime, 0.3f); return; }
+            hand.Tick(Pad.Look.magnitude > 0.4f || Pad.MapFilter.Down || Pad.Before.Down || Pad.Next.Down || Pad.ZoomIn.Down || Pad.ZoomOut.Down || Pad.Panels.Down || (Mode == State.Panels && (Pad.Left.Down || Pad.Right.Down || Pad.Above.Down || Pad.Below.Down)) || ((Pad.Main.Down || Pad.Second.Down || Pad.Accept.Down) && Pad.LastUsed));
+            if (hand.Mouse) { if (Active) Leave(); Pad.Block(false, false); wheel.Tick(Pad.MapFilter.Held, Time.unscaledTime, Pad.HoldTime); return; }
 
+            bool steady = Mode == State.Map;
             if (Mode == State.Off) Mode = State.Map;
 
-            wheel.Tick(Pad.MapFilter.Held, Time.unscaledTime, 0.3f);
+            wheel.Tick(Pad.MapFilter.Held, Time.unscaledTime, Pad.HoldTime);
             if (Mode == State.Panels)
             {
                 wheel.Drop();
-                if (Pad.Panels.Down || Pad.B.Down || Pad.Cancel.Down || !Panels.Tick()) { Panels.Close(); Mode = State.Map; }
+                if (Pad.Panels.Down || Pad.Back.Down || (Pad.Cancel.Down && !Pad.Cancel.Same(Pad.Accept)) || !Panels.Tick()) { Panels.Close(); Mode = State.Map; }
             }
             else
             {
                 if (Pad.Panels.Down && Mode == State.Map && Panels.Open()) { Mode = State.Panels; Under = null; }
                 else if (wheel.HoldBegan) { Mode = State.Wheel; FilterWheel.Clear(); }
                 if (Mode == State.Wheel) Wheel();
-                else if (Mode == State.Map) { Move(); if (Pad.Main.Down) Take(); }
+                else if (Mode == State.Map) { Move(); if (Pad.Main.Down || (Picks && Pad.Accept.Down)) Take(); }
             }
-            Orders();
+            Orders(steady);
             Pad.Block(true, Mode == State.Panels);
         }
 
@@ -91,11 +92,12 @@ namespace GamepadOverhaul
                 return i != null && i.unit is ICommandable && DynamicMap.GetFactionMode(i.unit.NetworkHQ, false) == FactionMode.Friendly;
             }
         }
-        private static void Orders()
+        // A button that has just pressed something in a menu or panel may still be down when the map comes back. It sends nobody.
+        private static void Orders(bool steady)
         {
             go = false;
-            send.Tick(Pad.Second.Held, Time.unscaledTime, 0.4f);
-            if (Mode != State.Map || !Commands) { send.Drop(); return; }
+            send.Tick(Pad.Second.Held, Time.unscaledTime, Mathf.Max(0.4f, Pad.HoldTime));
+            if (Mode != State.Map || !steady || !Commands) { send.Drop(); return; }
             // No route of several points, which Shift seems to give on the mouse: it only draws one. The units go straight to the last.
             go = send.Tapped;
             if (send.HoldBegan) Map.ToggleHoldSelectedUnits();
@@ -155,6 +157,8 @@ namespace GamepadOverhaul
         private static AirbaseMapIcon goTo;
         private static readonly FieldInfo fields = AccessTools.Field(typeof(DynamicMap), "airbaseIconLookup"), home = AccessTools.Field(typeof(GameplayUI), "homeAirbase"), start = AccessTools.Field(typeof(GameplayUI), "selectAircraftButton");
         internal static bool Choosing { get { return Units.Plane == null && Map.HQ != null; } }
+        // An airfield under the crosshair is chosen as in a menu, unless that button would send units.
+        internal static bool Picks { get { return Field != null && Choosing && !Commands; } }
         internal static bool Chosen(AirbaseMapIcon i)
         {
             UnityEngine.UI.Button b = start.GetValue(SceneSingleton<GameplayUI>.i) as UnityEngine.UI.Button;

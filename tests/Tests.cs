@@ -67,6 +67,36 @@ internal static class Tests
         p.Tick(true, 1f, 0.3f); p.Tick(true, 1.31f, 0.3f); Is(p.HoldBegan && p.Holding, true, "hold"); p.Tick(false, 2f, 0.3f); Is(p.HoldEnded && !p.Tapped, true, "hold ends, no tap");
         p.Tick(true, 3f, 0.3f); p.Drop(); p.Tick(false, 3.1f, 0.3f); Is(p.Tapped || p.HoldEnded, false, "dropped");
         p.Tick(true, 4f, 0.3f); p.Tick(false, 4.1f, 0.3f); Is(p.Tapped, true, "works again after a drop");
+        var q = new Taps(); Action<bool, float, bool> t = (down, at, twice) => q.Tick(down, at, 0.2f, 0.25f, twice);
+        t(true, 0f, false); t(false, 0.1f, false); Is(q.Tapped, true, "no double tap wanted: a tap at once");
+        t(true, 1f, true); t(false, 1.1f, true); Is(q.Tapped, false, "a double tap may still come"); t(false, 1.2f, true); Is(q.Tapped, false, "still"); t(false, 1.36f, true); Is(q.Tapped, true, "it did not: a tap"); t(false, 1.4f, true); Is(q.Tapped, false, "once");
+        t(true, 2f, true); t(false, 2.1f, true); t(true, 2.2f, true); Is(q.DoubleBegan && q.Doubling && !q.Tapped, true, "double tap, on the second press"); t(true, 3f, true); Is(q.Doubling && !q.HoldBegan, true, "held on it stays one, no hold"); t(false, 3.1f, true); Is(q.DoubleEnded && !q.Tapped && !q.Doubling, true, "let go"); t(false, 4f, true); Is(q.Tapped, false, "and no tap after it");
+        t(true, 5f, true); t(true, 5.21f, true); Is(q.HoldBegan && q.Holding, true, "hold"); t(false, 6f, true); Is(q.HoldEnded && !q.Tapped, true, "hold ends"); t(true, 6.1f, true); Is(q.DoubleBegan, false, "a hold is no first tap"); t(false, 6.15f, true); t(false, 7f, true); Is(q.Tapped, true, "but a new one");
+        t(true, 8f, true); t(false, 8.1f, true); t(true, 8.4f, true); Is(q.Tapped && !q.DoubleBegan, true, "too late for a double tap: two single ones"); t(false, 8.5f, true); t(false, 8.8f, true); Is(q.Tapped, true, "the second");
+        q.Drop(true); t(true, 9f, true); t(true, 9.5f, true); Is(q.HoldBegan, false, "still down from a menu: no hold"); t(false, 9.6f, true); t(false, 10f, true); Is(q.Tapped, false, "and no tap"); t(true, 11f, false); t(false, 11.1f, false); Is(q.Tapped, true, "the next press counts");
+        // Reports of a touchpad: number, length, where the button is, where the first finger is.
+        foreach (int[] v in new[] { new[] { 1, 64, 10, 33, 1 }, new[] { 0x31, 78, 11, 34, 1 }, new[] { 1, 64, 7, 35, 0 }, new[] { 0x11, 547, 9, 37, 0 } })
+        {
+            string what = (v[4] == 1 ? "DualSense" : "DualShock 4") + (v[0] == 1 ? " by cable" : " by Bluetooth"); var b = new byte[v[1]]; b[0] = (byte)v[0]; b[v[3]] = b[v[3] + 4] = 0x80; Func<int> s = () => Logic.Touched(b, b.Length, v[4] == 1);
+            Action<int, int> put = (finger, across) => { b[finger] = 5; b[finger + 1] = (byte)(across & 255); b[finger + 2] = (byte)(across >> 8 | 0x70); };
+            Is(s(), 0, what + ", nothing"); put(v[3], 300); Is(s(), 0, what + ", only touched"); b[v[2]] = 2; Is(s(), 1, what + ", left"); put(v[3], 1500); Is(s(), 2, what + ", right"); put(v[3], 959); Is(s(), 1, what + ", just left"); put(v[3], 960); Is(s(), 2, what + ", just right");
+            b[v[3]] = 0x85; Is(s(), 1, what + ", pressed and no finger"); put(v[3] + 4, 1500); Is(s(), 2, what + ", the second finger"); b[v[2]] = 0xFD; Is(s(), 0, what + ", all the buttons beside it");
+        }
+        var shorter = new byte[78]; shorter[0] = 1; Is(Logic.Touched(shorter, 78, true), 0, "short report"); shorter[7] = 2; Is(Logic.Touched(shorter, 78, true), 1, "short report, pressed"); shorter[0] = 2; Is(Logic.Touched(shorter, 78, true), -1, "another report"); Is(Logic.Touched(shorter, 5, true), -1, "too short");
+        foreach (int[] v in new[] { new[] { 1, 64, 10, 33, 1 }, new[] { 1, 64, 7, 35, 0 } })
+        {
+            var b = new byte[v[1]]; b[0] = 1; b[v[3] + 4] = 0x80; b[v[2]] = 2; bool five = v[4] == 1;
+            Func<int, int> over = across => { b[v[3]] = 5; b[v[3] + 1] = (byte)(across & 255); b[v[3] + 2] = (byte)(across >> 8); return Logic.Touched(b, b.Length, five, true); };
+            Is(over(639), 1, "three parts, left"); Is(over(640), 3, "middle"); Is(over(1279), 3, "still middle"); Is(over(1280), 2, "right");
+            int small = five ? 9 : 6; Is(Logic.Small(b, 64, five), 0, "no small button"); b[small] = 0x10; Is(Logic.Small(b, 64, five), 1, "Create"); b[small] = 0x20; Is(Logic.Small(b, 64, five), 2, "Options"); b[small] = 0xCF; Is(Logic.Small(b, 64, five), 0, "the others");
+        }
+        var echo = new Logic.Echo(); const ushort S = Logic.Echo.Start, B = Logic.Echo.Back, A = 0x1000;
+        Is((int)echo.Heard(0, 1, 0, 1, 0), (int)0, "left pressed"); Is((int)echo.Heard(B | A, 1, 0, 1, 10), (int)A, "its Back is taken out, A is not"); Is((int)echo.Heard(B, 0, 0, 1, 500), (int)0, "for as long as it is down"); Is((int)echo.Heard(0, 0, 0, 1, 510), (int)0, "let go"); Is((int)echo.Heard(B, 0, 0, 1, 520), (int)B, "and the next Back is one");
+        echo.Heard(0, 0, 0, 1, 1000); echo.Heard(0, 1, 0, 1, 1010); Is((int)echo.Heard(B, 0, 0, 1, 1100), (int)0, "arriving after a short press");
+        echo.Heard(0, 0, 0, 1, 2000); Is((int)echo.Heard(B, 1, 1, 1, 2010), (int)B, "the real Create stays");
+        echo.Heard(0, 0, 0, 2, 3000); Is((int)echo.Heard(B, 1, 0, 2, 3010), (int)B, "nothing on the left: its Back stays"); echo.Heard(0, 0, 0, 2, 4000); Is((int)echo.Heard(S, 2, 0, 2, 4010), (int)0, "the right one's Start goes");
+        echo.Heard(0, 0, 0, 4, 5000); Is((int)echo.Heard(S, 3, 0, 4, 5010), (int)0, "the middle may be either: Start"); echo.Heard(0, 0, 0, 4, 6000); Is((int)echo.Heard(B, 3, 0, 4, 6010), (int)0, "or Back");
+        echo.Heard(0, 0, 0, 1, 7000); Is((int)echo.Heard(B, 0, 0, 1, 7010), (int)B, "no touch, no change"); Is((int)echo.Heard(B, 1, 0, 1, 7020), (int)B, "one already down stays down");
         Console.WriteLine(bad == 0 ? "ok " + all + " checks" : bad + " of " + all + " failed");
         return bad;
     }

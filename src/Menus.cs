@@ -59,7 +59,7 @@ namespace GamepadOverhaul
         {
             bool plane = menu != null && menu.isActiveAndEnabled;
             // Whenever the game wants a cursor, but for the map, which has its own controls, and the mission editor.
-            bool open = Plugin.MenusOn.Value && Pad.Ready && EventSystem.current != null && (int)CursorManager.GetFlags() != 0 && !DynamicMap.mapMaximized
+            bool open = ((Plugin.MenusOn.Value && PlayerSettings.controllerMenuNavigation) || (Active && Page.Open)) && Pad.Ready && EventSystem.current != null && (int)CursorManager.GetFlags() != 0 && !DynamicMap.mapMaximized
                 && GameManager.gameState != GameState.Editor && !NuclearOption.MissionEditorScripts.InputFieldChecker.InsideInputField;
             if (open && (!wasOpen || plane != hangar)) { if (!wasOpen) hand.Start(!Pad.LastUsed); fresh = true; lostAt = -1f; openedAt = Time.unscaledTime; before = null; list = null; path.Clear(); last.Clear(); Rows.Clear(); telling = false; untilTold = null; if (!wasOpen) wish = null; }
             hangar = plane;
@@ -74,7 +74,7 @@ namespace GamepadOverhaul
             if (!was) Pad.Stale = true;
 
             int way = Way();
-            hand.Tick(way != 0 || Pad.Look.magnitude > 0.4f || Pad.Main.Down || Pad.Second.Down || Pad.B.Down || Pad.Y.Down || Pad.LB.Down || Pad.RB.Down);
+            hand.Tick(way != 0 || Pad.Look.magnitude > 0.4f || Pad.Accept.Down || Pad.Second.Down || Pad.Back.Down || Pad.Y.Down || Pad.LB.Down || Pad.RB.Down);
             if (hand.Mouse) { if (Active) Leave(); held = way; return; }
             Active = true;
             // The game's own stepping would move and press at the same time.
@@ -109,9 +109,9 @@ namespace GamepadOverhaul
             else if (hangar && Pad.Y.Down && !InList) { if (Donating) ToConfirm(); else FlyNow(); }
             else if (!hangar && Pad.Y.Down && !InList) { GameObject start = Near().FirstOrDefault(g => Starts(g) && Usable(g)); if (start != null && Reachable((RectTransform)start.transform)) Light(start); }
             if (OnPlane && Pad.Details.Down) { details = !details; Point(lit); }
-            if (!hangar && !InList) Customize(way != 0 || Pad.Main.Down || Pad.B.Down, now);
-            if (Pad.Main.Down) Click();
-            else if (Pad.B.Down) Back();
+            if (!hangar && !InList) Customize(way != 0 || Pad.Accept.Down || Pad.Back.Down, now);
+            if (Pad.Accept.Down) Click();
+            else if (Pad.Back.Down) Back();
         }
 
         // The page to change a mission before starting it, straight from the list. Not picked yet, the mission is picked first,
@@ -313,16 +313,16 @@ namespace GamepadOverhaul
             var h = new List<Hint>();
             if (Controls.Asking) return h;
             if (Placer.On) return Placer.Hints();
-            if (Told) { h.Add(new Hint("Close", Pad.Main, Pad.B)); return h; }
-            if (Sliding) { h.Add(new Hint("Fine", Pad.Left, Pad.Right)); h.Add(new Hint("Coarse", Pad.LB, Pad.RB)); h.Add(new Hint("Done", Pad.Main)); h.Add(new Hint("Undo", Pad.B)); return h; }
-            if (InList) { h.Add(new Hint("Choose", Pad.Main)); h.Add(new Hint("Close", Pad.B)); if (Items().Count > 8) h.Add(new Hint("Jump", Pad.LB, Pad.RB)); return h; }
-            if (Carrying) { h.Add(new Hint("Move", Pad.CrossPicture, "D-PAD")); h.Add(new Hint("Drop", Pad.Main).Held("Let go")); h.Add(new Hint("Cancel", Pad.B)); return h; }
-            if (Movable) { h.Add(new Hint("Remove", Pad.Main)); h.Add(new Hint("Move", Pad.Main).Held()); h.Add(new Hint("Back", Pad.B)); return h; }
-            if (Options != null) { h.Add(new Hint("Select", Pad.Main)); h.Add(new Hint("Close", Pad.B)); return h; }
-            h.Add(new Hint(OnSlider ? "Adjust" : lit != null && lit.GetComponent<RightClickDropdownMenuTrigger>() != null ? "Options" : "Select", Pad.Main));
+            if (Told) { h.Add(new Hint("Close", Pad.Accept, Pad.Back)); return h; }
+            if (Sliding) { h.Add(new Hint("Fine", Pad.Left, Pad.Right)); h.Add(new Hint("Coarse", Pad.LB, Pad.RB)); h.Add(new Hint("Done", Pad.Accept)); h.Add(new Hint("Undo", Pad.Back)); return h; }
+            if (InList) { h.Add(new Hint("Choose", Pad.Accept)); h.Add(new Hint("Close", Pad.Back)); if (Items().Count > 8) h.Add(new Hint("Jump", Pad.LB, Pad.RB)); return h; }
+            if (Carrying) { h.Add(new Hint("Move", Pad.CrossPicture, "D-PAD")); h.Add(new Hint("Drop", Pad.Accept).Held("Let go")); h.Add(new Hint("Cancel", Pad.Back)); return h; }
+            if (Movable) { h.Add(new Hint("Remove", Pad.Accept)); h.Add(new Hint("Move", Pad.Accept).Held()); h.Add(new Hint("Back", Pad.Back)); return h; }
+            if (Options != null) { h.Add(new Hint("Select", Pad.Accept)); h.Add(new Hint("Close", Pad.Back)); return h; }
+            h.Add(new Hint(OnSlider ? "Adjust" : lit != null && lit.GetComponent<RightClickDropdownMenuTrigger>() != null ? "Options" : "Select", Pad.Accept));
             if (Hangar)
             {
-                h.Add(new Hint("Back", Pad.B));
+                h.Add(new Hint("Back", Pad.Back));
                 if (Donating) { h.Add(new Hint("To Confirm", Pad.Y)); return h; }
                 h.Add(new Hint(InRows ? "Jump" : "Aircraft", Pad.LB, Pad.RB));
                 h.Add(new Hint("Turn", Pad.StickPicture, "R-STICK"));
@@ -339,8 +339,8 @@ namespace GamepadOverhaul
                 canStart = all.Any(g => Starts(g) && Usable(g) && Reachable((RectTransform)g.transform));
                 canCustomize = IsMission(lit) && !Picked(lit) ? Object.FindFirstObjectByType<CustomizeMissionMenu>() != null : Customizing() != null;
             }
-            if (canLeave) h.Add(new Hint("Back", Pad.B));
-            else if (GameplayUI.GameIsPaused && NuclearOption.UI.LeaderboardMenu.IsOpen()) h.Add(new Hint("Resume", Pad.B));
+            if (canLeave) h.Add(new Hint("Back", Pad.Back));
+            else if (GameplayUI.GameIsPaused && NuclearOption.UI.LeaderboardMenu.IsOpen()) h.Add(new Hint("Resume", Pad.Back));
             if (canStart) h.Add(new Hint("Start mission", Pad.Y));
             if (canCustomize) h.Add(new Hint("Customize", Pad.Details));
             if (InRows) h.Add(new Hint("Jump", Pad.LB, Pad.RB));
@@ -646,8 +646,8 @@ namespace GamepadOverhaul
         {
             if (slider == null) return false;
             if (lit != slider.gameObject) { slider = null; return false; }
-            if (Pad.B.Down) { slider.value = slidFrom; slider = null; return true; } // as it was
-            if (Pad.Main.Down) { slider = null; return true; }
+            if (Pad.Back.Down) { slider.value = slidFrom; slider = null; return true; } // as it was
+            if (Pad.Accept.Down) { slider = null; return true; }
             if (began) slidSince = now;
             int by = (r.Fires(began && way == 2, way == 2, now) ? 1 : 0) - (l.Fires(began && way == 4, way == 4, now) ? 1 : 0);
             int far = (rb.Fires(Pad.RB.Down, Pad.RB.Held, now) ? 1 : 0) - (lb.Fires(Pad.LB.Down, Pad.LB.Held, now) ? 1 : 0);
@@ -685,18 +685,18 @@ namespace GamepadOverhaul
         {
             if (carried == null)
             {
-                if (!Movable) { grip.Tick(Pad.Main.Held, now, 0.3f); grip.Drop(); return false; }
-                grip.Tick(Pad.Main.Held, now, 0.3f);
+                if (!Movable) { grip.Tick(Pad.Accept.Held, now, 0.3f); grip.Drop(); return false; }
+                grip.Tick(Pad.Accept.Held, now, 0.3f);
                 if (grip.Tapped) { Click(); return true; }
-                if (!grip.HoldBegan && !(pushed && Pad.Main.Held && !Pad.Main.Down)) return Pad.Main.Held;
+                if (!grip.HoldBegan && !(pushed && Pad.Accept.Held && !Pad.Accept.Down)) return Pad.Accept.Held;
                 grip.Drop();
                 load = lit;
                 carried = new PointerEventData(EventSystem.current) { button = PointerEventData.InputButton.Left, position = where, pressPosition = where, pointerEnter = lit, pointerPress = lit, pointerDrag = lit, dragging = true, eligibleForClick = true };
                 ExecuteEvents.Execute(load, carried, ExecuteEvents.beginDragHandler);
             }
             if (load == null || !load.activeInHierarchy) { carried = null; load = null; return true; }
-            if (Pad.B.Down) { LetGo(false); return true; }
-            if (!Pad.Main.Held) { LetGo(true); return true; }
+            if (Pad.Back.Down) { LetGo(false); return true; }
+            if (!Pad.Accept.Held) { LetGo(true); return true; }
 
             // The D-pad moves it by half its size, the stick as far as it is pushed.
             Vector2 step = Vector2.zero, half = Size((RectTransform)load.transform) / 2f, s = Pad.Move;
@@ -952,7 +952,7 @@ namespace GamepadOverhaul
         // One of several of a kind is a choice, such as servers that are "Close", and never a way out.
         private static int WayOut(GameObject g, List<GameObject> all)
         {
-            if (g.GetComponent<Button>() == null || g.GetComponentInParent<Toggle>() != null || g.name.ToLowerInvariant().Contains("background")) return 0;
+            if (g.GetComponent<Button>() == null || g.GetComponentInParent<Toggle>() != null || g.name.ToLowerInvariant().Contains("background") || Page.Names(g)) return 0;
             TMP_Text t = g.GetComponentInChildren<TMP_Text>();
             Text o = t == null ? g.GetComponentInChildren<Text>() : null;
             int n = Logic.LeadsOut(t != null ? t.text : o != null ? o.text : "", g.name, GameManager.gameState == GameState.Menu);
