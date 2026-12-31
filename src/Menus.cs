@@ -106,12 +106,50 @@ namespace GamepadOverhaul
             if (lb.Fires(Pad.LB.Down, Pad.LB.Held && (InList || InRows), now)) Jump(-1);
             if (rb.Fires(Pad.RB.Down, Pad.RB.Held && (InList || InRows), now)) Jump(1);
             if (hangar && Pad.Y.Down && !InList && telling) { }
-            else if (hangar && Pad.Y.Down && !InList) { if (Donating) ToConfirm(); else FlyNow(); }
-            else if (!hangar && Pad.Y.Down && !InList) { GameObject start = Near().FirstOrDefault(g => Starts(g) && Usable(g)); if (start != null && Reachable((RectTransform)start.transform)) Light(start); }
+            else if (hangar && Pad.Y.Down && !InList) { if (!Donating) FlyNow(); else if (Give()) return; }
+            else if (Donating && GiveOn(way != 0 || Pad.Accept.Down || Pad.Back.Down, now)) return;
             if (OnPlane && Pad.Details.Down) { details = !details; Point(lit); }
-            if (!hangar && !InList) Customize(way != 0 || Pad.Accept.Down || Pad.Back.Down, now);
+            if (!hangar && !InList)
+            {
+                if (Begin(way != 0 || Pad.Accept.Down || Pad.Back.Down || Pad.Details.Down, now)) return;
+                Customize(way != 0 || Pad.Accept.Down || Pad.Back.Down || Pad.Y.Down, now);
+            }
             if (Pad.Accept.Down) Click();
             else if (Pad.Back.Down) Back();
+        }
+
+        // Starts the mission the frame is on, or the one picked if it is elsewhere, in one press. Not picked yet, it is picked
+        // first, or the game would start the one picked before. True once it is pressed.
+        private static float beginUntil;
+        private static GameObject beginning;           // the mission that is being picked for it
+        private static GameObject Starting() { return Near().FirstOrDefault(g => Starts(g) && Usable(g) && Reachable((RectTransform)g.transform)); }
+        private static bool Begin(bool other, float now)
+        {
+            if (Pad.Y.Down)
+            {
+                beginUntil = 0f;
+                if (IsMission(lit) && !Picked(lit))
+                {
+                    if (Object.FindFirstObjectByType<CustomizeMissionMenu>() == null) return false;
+                    Click();
+                    beginning = lit; beginUntil = now + 2f;
+                    return false;
+                }
+                return Press(Starting());
+            }
+            if (other) beginUntil = 0f;
+            if (now > beginUntil || before != null || lit != beginning || !Picked(lit)) return false;
+            GameObject start = Starting();
+            if (start == null) return false;
+            beginUntil = 0f;
+            return Press(start);
+        }
+        private static bool Press(GameObject g)
+        {
+            if (g == null) return false;
+            Light(g);
+            Click();
+            return true;
         }
 
         // The page to change a mission before starting it, straight from the list. Not picked yet, the mission is picked first,
@@ -323,7 +361,7 @@ namespace GamepadOverhaul
             if (Hangar)
             {
                 h.Add(new Hint("Back", Pad.Back));
-                if (Donating) { h.Add(new Hint("To Confirm", Pad.Y)); return h; }
+                if (Donating) { if (Unpicked != null || Usable(Confirm)) h.Add(new Hint("Donate", Pad.Y)); return h; }
                 h.Add(new Hint(InRows ? "Jump" : "Aircraft", Pad.LB, Pad.RB));
                 h.Add(new Hint("Turn", Pad.StickPicture, "R-STICK"));
                 if (OnPlane) h.Add(new Hint("Details", Pad.Details));
@@ -336,8 +374,9 @@ namespace GamepadOverhaul
                 lookedFor = lit; lookAt = Time.unscaledTime + 0.5f;
                 List<GameObject> all = Near();
                 canLeave = path.Count > 0 || Controls.ScreenOpen || all.Any(g => WayOut(g, all) > 0 && !SameKinds(g, all) && Reachable((RectTransform)g.transform));
-                canStart = all.Any(g => Starts(g) && Usable(g) && Reachable((RectTransform)g.transform));
-                canCustomize = IsMission(lit) && !Picked(lit) ? Object.FindFirstObjectByType<CustomizeMissionMenu>() != null : Customizing() != null;
+                bool toPick = IsMission(lit) && !Picked(lit), pickable = toPick && Object.FindFirstObjectByType<CustomizeMissionMenu>() != null;
+                canStart = toPick ? pickable : Starting() != null;
+                canCustomize = toPick ? pickable : Customizing() != null;
             }
             if (canLeave) h.Add(new Hint("Back", Pad.Back));
             else if (GameplayUI.GameIsPaused && NuclearOption.UI.LeaderboardMenu.IsOpen()) h.Add(new Hint("Resume", Pad.Back));
@@ -942,10 +981,35 @@ namespace GamepadOverhaul
             if (now == 1) Click();
         }
 
-        private static void ToConfirm()
+        // Donates what is set, in one press. With the frame on ground forces that are not the ones chosen, those are chosen
+        // first, or the money would go to others than the ones looked at.
+        private static readonly FieldInfo convoyF = F(typeof(ContributeToFaction), "selectedConvoy"), groupF = F(typeof(ConvoyPurchaseOption), "convoyGroup");
+        private static float giveUntil;
+        private static GameObject giving;              // the forces that are being chosen for it
+        private static ContributeToFaction Donate { get { return ((GameObject)donateF.GetValue(menu)).GetComponentInChildren<ContributeToFaction>(true); } }
+        private static GameObject Confirm { get { ContributeToFaction give = Donate; return give == null ? null : confirms.Select(f => (Button)f.GetValue(give)).Where(b => b != null).Select(b => b.gameObject).FirstOrDefault(Usable); } }
+        private static ConvoyPurchaseOption Unpicked
         {
-            ContributeToFaction give = ((GameObject)donateF.GetValue(menu)).GetComponentInChildren<ContributeToFaction>(true);
-            Light(give == null ? null : confirms.Select(f => (Button)f.GetValue(give)).Where(b => b != null).Select(b => b.gameObject).FirstOrDefault(Usable));
+            get
+            {
+                ConvoyPurchaseOption on = lit == null ? null : lit.GetComponentInParent<ConvoyPurchaseOption>();
+                return on == null || Donate == null || Equals(groupF.GetValue(on), convoyF.GetValue(Donate)) ? null : on;
+            }
+        }
+        private static bool Give()
+        {
+            giveUntil = 0f;
+            if (Unpicked == null) return Press(Confirm);
+            Click();
+            giving = lit; giveUntil = Time.unscaledTime + 1f;
+            return false;
+        }
+        private static bool GiveOn(bool other, float now)
+        {
+            if (other || lit != giving) giveUntil = 0f;
+            if (now > giveUntil || Unpicked != null || Confirm == null) return false;
+            giveUntil = 0f;
+            return Press(Confirm);
         }
 
         // How sure it is that this button leads out: 1 says so, 2 is only named so, 3 is the last way there is. 0 does not.

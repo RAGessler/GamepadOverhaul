@@ -330,6 +330,33 @@ namespace GamepadOverhaul
         public void Drop() { spent = true; Holding = false; }
     }
 
+    // The ring of the game's wheels, between its two white lines, at 60 and 128.5, with a little air.
+    internal static class Ring
+    {
+        internal const float Inner = 61.5f, Outer = 127f;
+        // The least a box has to be moved sideways and made smaller to lie in it, at the height it has. One right above or
+        // below the middle keeps clear of the outer line only. dear: what making it smaller costs against moving it by one.
+        internal static void Fit(float x, float y, float halfWide, float halfHigh, float least, float dear, out float to, out float size)
+        {
+            float best = float.MaxValue; to = x; size = 1f;
+            // What cannot fit at all goes halfway between the lines.
+            if (System.Math.Abs(y) < Inner && x != 0f) to = (x < 0f ? -1f : 1f) * (Half(Inner, y) + Half(Outer, y)) / 2f;
+            for (int i = 0; i <= 50; i++)
+            {
+                float k = 1f - i * 0.01f;
+                if (k < least - 0.0001f) break;
+                float w = halfWide * k, h = halfHigh * k, near = System.Math.Max(0f, System.Math.Abs(y) - h), far = System.Math.Abs(y) + h;
+                if (far >= Outer) continue;
+                float high = Half(Outer, far) - w, low = near >= Inner ? -high : Half(Inner, near) + w;
+                if (low > high) continue;
+                float side = near < Inner && x < 0f ? -1f : 1f, at = side * System.Math.Min(high, System.Math.Max(low, side * x));
+                float cost = System.Math.Abs(at - x) + (1f - k) * dear;
+                if (cost < best - 0.0001f) { best = cost; to = at; size = k; }
+            }
+        }
+        private static float Half(float r, float y) { return (float)System.Math.Sqrt(r * r - y * y); }
+    }
+
     // One button with a tap, a double tap and a hold. Where a double tap is wanted, a single one is only sure after the gap.
     internal sealed class Taps
     {

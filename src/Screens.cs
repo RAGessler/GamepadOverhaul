@@ -386,11 +386,15 @@ namespace GamepadOverhaul
         {
             var h = new List<Hint>();
             Sprite cross = Pad.CrossPicture;
-            if (mode == MapPad.State.Panels) { h.Add(new Hint("Move", cross, "D-PAD")); h.Add(new Hint("Press", Pad.Accept)); h.Add(new Hint("Only this one", Pad.Accept).Held()); h.Add(new Hint("Back", Pad.Back)); return h; }
+            if (mode == MapPad.State.Panels) { h.Add(new Hint("Move", cross, "D-PAD")); h.Add(new Hint("Press", Pad.Accept)); if (Filters.CanBeOnly(Panels.Lit)) h.Add(new Hint("Only this filter", Pad.Accept).Held()); else if (Filters.CanBeOnlyType(Panels.Lit)) h.Add(new Hint("Only this type", Pad.Accept).Held()); h.Add(new Hint("Back", Pad.Back)); return h; }
             if (mode == MapPad.State.Wheel) return h; // it works as the game's own wheels do, which explain nothing either
-            bool orders = !MapPad.Choosing && MapPad.Commands;
-            h.Add(new Hint(MapPad.Choosing ? (MapPad.Chosen(MapPad.Field) ? "Choose aircraft" : "Select airfield") : orders ? "Select" : "Target", MapPad.Choosing && !MapPad.Commands ? Pad.Accept : Pad.Main));
-            if (orders) { h.Add(new Hint("Send here", Pad.Second)); h.Add(new Hint("Halt / go on", Pad.Second).Held()); }
+            bool orders = MapPad.Commands;
+            MapIcon take = MapPad.Takes;
+            if (!MapPad.Choosing || MapPad.Under != null) h.Add(new Hint("Target", Pad.Main));
+            if (MapPad.Picks || (MapPad.Choosing && take == null && !orders)) h.Add(new Hint(MapPad.Chosen(MapPad.Field) ? "Choose aircraft" : "Select airfield", Pad.Accept));
+            else if (take != null) h.Add(new Hint("Select unit", Pad.Second));
+            else if (orders) h.Add(new Hint("Send here", Pad.Second));
+            if (orders) h.Add(new Hint("Halt / release", Pad.Second).Held());
             if (!MapPad.Choosing) h.Add(new Hint("Drop", Pad.Cancel));
             h.Add(new Hint("Next", Pad.Before, Pad.Next));
             h.Add(new Hint("Zoom", Pad.ZoomIn, Pad.ZoomOut));

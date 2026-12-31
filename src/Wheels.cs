@@ -30,7 +30,7 @@ namespace GamepadOverhaul
         internal static Color Disc(Color c) { return Plugin.ClearWheels.Value ? new Color(c.r, c.g, c.b, 0.96f) : c; }
         internal static Color Slice(Color c, bool lit) { return Plugin.ClearWheels.Value ? new Color(c.r, c.g, c.b, lit ? 0.94f : 0.92f) : c; }
 
-        private sealed class Slot { internal Image Icon; internal Outline Bright; internal TextMeshProUGUI Name; internal Vector3 At, Below; }
+        private sealed class Slot { internal Image Icon; internal Outline Bright; internal TextMeshProUGUI Name; internal Vector3 At, Below; internal Vector2 Size; internal Sprite Fitted; internal string Called; internal float Beside; }
         private static readonly List<Slot> slots = new List<Slot>();
         private static RadialMenuMain of;
         private static Image under;
@@ -120,7 +120,9 @@ namespace GamepadOverhaul
                 if (s.Name.text != name) s.Name.text = name;
                 // Weapons are long and flat, the other pictures fill their height and have no number below.
                 bool flat = what != null && !w.Cargo && !what.sling;
-                s.Name.rectTransform.anchoredPosition = new Vector2(0f, flat ? -16f : what == null ? -31f : -27f);
+                float under = flat ? -16f : what == null ? -31f : -27f;
+                if (what != null && (s.Fitted != p.sprite || s.Called != name)) Fit(s, a, under);
+                s.Name.rectTransform.anchoredPosition = new Vector2(s.Beside, under);
                 if (what == null) { s.Name.color = p.color; continue; }   // a switch for turrets or guns, not a weapon
                 bool lit = Hovered(a), empty = w.Cargo ? w.GetNextCargo() == null : !what.energy && !what.sling && w.GetAmmoLevel() == 0f;
                 // The game's: green, grey when empty, red when an empty one is pointed at.
@@ -136,7 +138,7 @@ namespace GamepadOverhaul
             Text count = Count(a);
             // Each slice lies on top of the pictures before it, and would cut off the ends of the names.
             ((Image)backF.GetValue(a)).transform.SetAsFirstSibling();
-            Slot s = new Slot { Icon = p, At = p.rectTransform.localPosition, Below = count.rectTransform.localPosition };
+            Slot s = new Slot { Icon = p, At = p.rectTransform.localPosition, Below = count.rectTransform.localPosition, Size = p.rectTransform.sizeDelta };
             p.rectTransform.localPosition = s.At + new Vector3(0f, 9f, 0f); // room for the name between picture and number
             count.rectTransform.localPosition = s.Below - new Vector3(0f, 15f, 0f);
             count.rectTransform.localScale = Vector3.one * 0.6f;           // the game has it at half
@@ -145,7 +147,66 @@ namespace GamepadOverhaul
             s.Bright = p.gameObject.AddComponent<Outline>();
             s.Bright.effectDistance = Vector2.zero;
             s.Name = Screens.Dial.Word(p.transform, 13f, 68f);            // as wide as the ring
+            s.Name.fontSizeMin = 8f;                                      // or GUN 25MM POD does not fit between its lines
             return s;
+        }
+
+        // The game's pictures are up to 80 wide and the ring only 68, so at its sides the ends of a long weapon stick out of
+        // it, and there is less room still where the picture is higher up. Moved over, and made smaller where that is not
+        // enough. The name goes with it, and keeps clear of the middle too.
+        private static void Fit(Slot s, RadialMenuAction a, float under)
+        {
+            s.Fitted = s.Icon.sprite; s.Called = s.Name.text;
+            Vector3 at = s.At + new Vector3(0f, 9f, 0f);
+            Vector2 full = s.Size;
+            if (s.Icon.preserveAspect && s.Fitted != null)
+            {
+                Vector2 r = s.Fitted.rect.size;
+                full = r * Mathf.Min(s.Size.x / r.x, s.Size.y / r.y);
+            }
+            Vector2 drawn = Vector2.Scale(full, Drawn(s.Fitted));
+            float x, size;
+            Ring.Fit(at.x, at.y, drawn.x / 2f, drawn.y / 2f, 0.7f, 60f, out x, out size);
+            RectTransform count = Count(a).rectTransform;
+            s.Icon.rectTransform.sizeDelta = s.Size * size;
+            s.Icon.rectTransform.localPosition = new Vector3(x, at.y, at.z);
+            count.localPosition = s.Below + new Vector3(count.IsChildOf(s.Icon.transform) ? 0f : x - at.x, -15f, 0f);
+            float whole = s.Name.GetPreferredValues(s.Called, 1000f, 60f).x, wide = Mathf.Min(68f, whole), over;
+            // Letters do not get smaller than fontSizeMin, so a name that is there already can only move.
+            float least = Mathf.Clamp(whole * s.Name.fontSizeMin / s.Name.fontSizeMax / Mathf.Max(1f, wide), 0.75f, 1f);
+            Ring.Fit(x, at.y + under, wide / 2f, 5f, least, 30f, out over, out size);
+            s.Beside = over - x;
+            s.Name.rectTransform.sizeDelta = new Vector2(wide * size + 0.5f, 60f);
+        }
+
+        // How much of its picture a weapon fills, across and up, as most leave a margin that differs from one to the next.
+        // Measured once for each on a small copy, as the game's own cannot be read.
+        private static readonly Dictionary<Sprite, Vector2> filled = new Dictionary<Sprite, Vector2>();
+        private static Vector2 Drawn(Sprite s)
+        {
+            Vector2 part;
+            if (s == null || s.packed) return Vector2.one;
+            if (filled.TryGetValue(s, out part)) return part;
+            const int W = 160, H = 80;
+            Texture t = s.texture;
+            RenderTexture small = RenderTexture.GetTemporary(W, H, 0, RenderTextureFormat.ARGB32), was = RenderTexture.active;
+            Graphics.Blit(t, small, new Vector2(s.rect.width / t.width, s.rect.height / t.height), new Vector2(s.rect.x / t.width, s.rect.y / t.height));
+            RenderTexture.active = small;
+            Texture2D read = new Texture2D(W, H, TextureFormat.RGBA32, false);
+            read.ReadPixels(new Rect(0f, 0f, W, H), 0, 0);
+            RenderTexture.active = was;
+            RenderTexture.ReleaseTemporary(small);
+            Color32[] dots = read.GetPixels32();
+            Object.Destroy(read);
+            float x = 0f, y = 0f;                                         // the farthest from the middle, to either side
+            for (int i = 0; i < dots.Length; i++)
+            {
+                Color32 d = dots[i];
+                if (Mathf.Max(d.r, Mathf.Max(d.g, d.b)) * d.a < 0.1f * 255f * 255f) continue;
+                x = Mathf.Max(x, Mathf.Abs((i % W + 0.5f) / W * 2f - 1f) + 1f / W);
+                y = Mathf.Max(y, Mathf.Abs((i / W + 0.5f) / H * 2f - 1f) + 1f / H);
+            }
+            return filled[s] = x == 0f ? Vector2.one : new Vector2(x, y);
         }
 
         // How much larger it can get and still be on the screen.
@@ -168,7 +229,7 @@ namespace GamepadOverhaul
             foreach (RadialMenuAction a in Weapons(game).Where((x, i) => i < slots.Count && slots[i].Icon != null && slots[i].Icon == Icon(x)))
             {
                 Slot s = slots.First(x => x.Icon == Icon(a));
-                s.Icon.rectTransform.localPosition = s.At; Count(a).rectTransform.localPosition = s.Below; Count(a).rectTransform.localScale = Vector3.one * 0.5f;
+                s.Icon.rectTransform.localPosition = s.At; s.Icon.rectTransform.sizeDelta = s.Size; Count(a).rectTransform.localPosition = s.Below; Count(a).rectTransform.localScale = Vector3.one * 0.5f;
                 Object.Destroy(s.Bright); Object.Destroy(s.Name.gameObject);
             }
             slots.Clear();

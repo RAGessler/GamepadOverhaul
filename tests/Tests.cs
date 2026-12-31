@@ -97,6 +97,13 @@ internal static class Tests
         echo.Heard(0, 0, 0, 2, 3000); Is((int)echo.Heard(B, 1, 0, 2, 3010), (int)B, "nothing on the left: its Back stays"); echo.Heard(0, 0, 0, 2, 4000); Is((int)echo.Heard(S, 2, 0, 2, 4010), (int)0, "the right one's Start goes");
         echo.Heard(0, 0, 0, 4, 5000); Is((int)echo.Heard(S, 3, 0, 4, 5010), (int)0, "the middle may be either: Start"); echo.Heard(0, 0, 0, 4, 6000); Is((int)echo.Heard(B, 3, 0, 4, 6010), (int)0, "or Back");
         echo.Heard(0, 0, 0, 1, 7000); Is((int)echo.Heard(B, 0, 0, 1, 7010), (int)B, "no touch, no change"); Is((int)echo.Heard(B, 1, 0, 1, 7020), (int)B, "one already down stays down");
+        for (int n = 2; n <= 10; n++) for (int i = 0; i < n; i++) foreach (float w in new[] { 15f, 26f, 40f }) foreach (float up in new[] { 9f, -7f })
+        {   // every slice of every wheel, pictures and names: clear of both lines, and not on the other side
+            double a = 2 * Math.PI * i / n; float px = (float)(95 * Math.Sin(a)), py = (float)(95 * Math.Cos(a)) + up, h = 6f, to, k; if (Math.Abs(px) < 0.01f) px = 0f;
+            Ring.Fit(px, py, w, h, 0.7f, 60f, out to, out k); float near = Math.Max(0f, Math.Abs(to) - w * k), low = Math.Max(0f, Math.Abs(py) - h * k), far = Math.Abs(to) + w * k, high = Math.Abs(py) + h * k;
+            Is(near * near + low * low >= 61.4f * 61.4f && far * far + high * high <= 127.1f * 127.1f && to * px >= 0f, true, "in the ring: " + n + " slices, " + i + ", half width " + w + " at height " + up + ": " + to + " size " + k);
+        }
+        { float to, k; Ring.Fit(82f, 0f, 20f, 5f, 0.7f, 60f, out to, out k); Is(to == 82f || Math.Abs(to - 85f) < 1f, true, "moved only as far as needed: " + to); Is(k, 1f, "and not made smaller for it"); Ring.Fit(100f, 0f, 20f, 5f, 0.7f, 60f, out to, out k); Is(to == 100f && k == 1f, true, "what fits stays as it is"); }
         Console.WriteLine(bad == 0 ? "ok " + all + " checks" : bad + " of " + all + " failed");
         return bad;
     }

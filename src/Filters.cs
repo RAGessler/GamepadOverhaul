@@ -26,6 +26,8 @@ namespace GamepadOverhaul
         {
             AirDefences + ": ENEMY, GND, UGV, AAA, IR SAM, R SAM, RDR", "VEHICLES: ENEMY, GND", "AIRCRAFT: ENEMY, AIR", "BUILDINGS: ENEMY, BLD", "SHIPS: ENEMY, SHP"
         };
+        internal static int Places { get { return Usual.Length + Most; } }
+        internal static Preset At(int slot) { return Wheel.FirstOrDefault(p => p.Slot == slot && slot >= 0); }
         internal static readonly List<Preset> Wheel = new List<Preset>();
         internal static int Changes;                    // goes up when the wheel has to be drawn anew
         internal static void Load()
@@ -173,6 +175,45 @@ namespace GamepadOverhaul
             return hud.TargetList.Count(u => u != null && Hides(p, u));
         }
 
+        // ---- from a button of their own ----
+
+        // As the page with the wheel's filters calls them.
+        internal static string Called(string button)
+        {
+            int type = Array.IndexOf(Logic.Types, button);
+            return type >= 0 ? Page.TypeNames[type] : button == Logic.Laser ? "Lased Only" : button == Logic.Hud ? "Follow HUD" : button == Logic.Sides[0] ? "Enemy" : button == Logic.Sides[1] ? "Friendly" : button;
+        }
+        private static TargetListSelector_ToggleButton Find(string button)
+        {
+            TargetListSelector t = SceneSingleton<TargetListSelector>.i;
+            return t == null ? null : button == Logic.Laser ? t.toggleLaser : button == Logic.Hud ? t.toggleFollowHUD : Buttons(t).FirstOrDefault(b => Label(b) == button);
+        }
+        // What a click on it does.
+        internal static void Toggle(string button)
+        {
+            TargetListSelector_ToggleButton b = Find(button);
+            if (b != null) b.Toggle();
+            checkAt = 0f;
+        }
+        // One of the wheel, or everything if that is what is in force.
+        internal static void Switch(int slot)
+        {
+            Preset p = At(slot);
+            if (p == null || SceneSingleton<TargetListSelector>.i == null) return;
+            checkAt = 0f;
+            Press(Current() != null && Place >= 0 && Wheel[Place] == p ? Wheel[0] : p);
+        }
+        // In flight nothing of the game's shows the filter, so it is said where the game says such things.
+        internal static void Report(string button)
+        {
+            AircraftActionsReport r = SceneSingleton<AircraftActionsReport>.i;
+            if (r == null || SceneSingleton<TargetListSelector>.i == null) return;
+            checkAt = 0f;
+            TargetListSelector_ToggleButton b = button == null ? null : Find(button);
+            if (button != null && b == null) return;
+            r.ReportText(b != null ? "Target filter " + Called(button) + " <b>" + (b.status ? "On" : "Off") + "</b>" : "Target filter set to <b>" + (Current() ?? Everything) + "</b>", 4f);
+        }
+
         internal static void Apply(string name) { Press(Wheel.First(p => p.Name == name)); }
         internal static void Press(Preset of)
         {
@@ -190,6 +231,21 @@ namespace GamepadOverhaul
         private static readonly List<bool> last = new List<bool>();
         private static bool lastLaser, lastFollow;
         private static IEnumerable<TargetListSelector_ToggleButton> Buttons(TargetListSelector t) { return t.toggleFactionItems.Concat(t.toggleUnitTypesItems).Concat(t.toggleVehicleTypesItems); }
+        // A right click on one of these leaves only that one on, of the sides, the types or the vehicles. Lased Only and Follow HUD
+        // are the same kind of button, but a right click only switches them on.
+        internal static bool CanBeOnly(Component on)
+        {
+            TargetListSelector t = SceneSingleton<TargetListSelector>.i;
+            TargetListSelector_ToggleButton b = on == null ? null : on.GetComponent<TargetListSelector_ToggleButton>();
+            return t != null && b != null && Buttons(t).Contains(b);
+        }
+        // The same on the vehicle and building types of the HUD Options panel, which are about symbols, not targets.
+        internal static bool CanBeOnlyType(Component on)
+        {
+            HUDOptions h = SceneSingleton<HUDOptions>.i;
+            HUDOptions_ToggleButton b = on == null ? null : on.GetComponent<HUDOptions_ToggleButton>();
+            return h != null && b != null && b.listDefinitions.Count > 0 && (h.listVehicleTypes.Contains(b) || h.listBuildingTypes.Contains(b));
+        }
         private static void Remember(TargetListSelector t)
         {
             lastOf = t; lastLaser = t.toggleLaser.status; lastFollow = t.toggleFollowHUD.status;

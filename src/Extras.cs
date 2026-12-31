@@ -8,20 +8,31 @@ using UnityEngine;
 namespace GamepadOverhaul
 {
     // A double tap and a hold for every button, on top of what it does in the game. Only in flight. What they can do is what
-    // the game has in its own controls screen, and this mod's filter wheel: nothing new, only more room for it on a gamepad.
+    // the game has in its own controls screen or on its filter buttons, and this mod's filter wheel: nothing new, only more room for it on a gamepad.
     internal static class Extras
     {
         // Press: as a short press. While: as long as the button is down. Long: what the game does when it is held. Opens: a wheel, there until the button is let go.
+        // Button: one of the game's filter buttons, clicked. Slice: a filter of the wheel, and off again.
         // More, Less: an axis pushed all the way while the button is down.
-        internal enum How { Press, While, Long, Opens, Filter, Flip, More, Less }
+        internal enum How { Press, While, Long, Opens, Filter, Flip, Button, Slice, More, Less }
         internal sealed class Act
         {
             internal string Id, Action, Label;           // Id: as it is written in the file
             internal How How;
-            internal string Says { get { return Label ?? Called(Action); } }
+            internal string Button;                      // the game's filter button
+            internal int Place = -1;                     // the setting of the wheel's filter, which the player can rename or take away
+            internal string Says { get { return Place >= 0 ? "Filter Wheel: " + (Filters.At(Place) == null ? "None" : Filters.At(Place).Name) : Label ?? Called(Action); } }
+            // Only the filters on the wheel are offered: the nineteen buttons one by one made the list too long. One that is bound already stays.
+            internal bool There { get { return Button != null ? Spots.Any(s => s.Has(Id)) : Place < 0 || Filters.At(Place) != null; } }
         }
         private static Act A(How how, string action, string id = null, string label = null) { return new Act { How = how, Action = action, Id = id ?? action, Label = label }; }
-        private static readonly Act[] all =
+        private static IEnumerable<Act> OfFilters()
+        {
+            for (int i = 0; i < Filters.Places; i++) yield return new Act { How = How.Slice, Id = "Filter Slice " + (i + 2), Place = i };
+            foreach (string b in Logic.Sides.Concat(Logic.Types).Concat(Logic.Kinds).Concat(new[] { Logic.Laser, Logic.Hud }))
+                yield return new Act { How = How.Button, Id = "Filter " + b, Button = b, Label = "Target Filter: " + Filters.Called(b) };
+        }
+        private static readonly Act[] all = new[]
         {
             A(How.Press, "Gear"), A(How.Press, "Radar"), A(How.Press, "Night Vis"), A(How.Press, "Nav Lights"), A(How.Press, "Toggle Engine"),
             A(How.Press, "Flight Assist"), A(How.Long, "Flight Assist", "Auto Hover", "Auto Hover"), A(How.More, "Throttle", "Throttle Up", "Throttle Up"), A(How.Less, "Throttle", "Throttle Down", "Throttle Down"), A(How.While, "Brake"), A(How.While, "Axis Modifier"),
@@ -32,12 +43,14 @@ namespace GamepadOverhaul
             A(How.Press, "Center"), A(How.While, "Free Look"), A(How.Press, "Switch View"), A(How.Long, "Switch View", "Camera Menu", "Camera Menu"), A(How.Press, "Map"),
             A(How.More, "Zoom View", "Zoom In", "Zoom In"), A(How.Less, "Zoom View", "Zoom Out", "Zoom Out"), A(How.More, "FOV", "FOV Narrower", "Narrower Field of View"), A(How.Less, "FOV", "FOV Wider", "Wider Field of View"),
             A(How.While, "Cycle Look At"), A(How.While, "Spectate Next Aircraft"), A(How.Press, "Change Spectate Faction"),
-            A(How.Opens, Controls.Wheel), A(How.Opens, "Weapon Wheel"), A(How.Filter, null, "Filter Wheel", "Filter Wheel"), A(How.Flip, null, "Toggle Filter", "Toggle Target Filter"),
+            A(How.Opens, Controls.Wheel), A(How.Opens, "Weapon Wheel"), A(How.Filter, null, "Filter Wheel", "Filter Wheel"), A(How.Flip, null, "Toggle Filter", "Toggle Target Filter")
+        }.Concat(OfFilters()).Concat(new[]
+        {
             A(How.Press, "Slow Motion"), A(How.Press, "VoteKickYes"), A(How.Press, "VoteKickNo"), A(How.Press, "TacviewToggleRecording"), A(How.Press, "Eject")
-        };
+        }).ToArray();
         // Those that this version of the game has.
-        internal static Act[] Acts { get { return ReInput.isReady ? all.Where(a => a.Action == null || ReInput.mapping.GetActionId(a.Action) >= 0).ToArray() : all; } }
-        internal static Act Find(string id) { return string.IsNullOrEmpty(id) ? null : all.FirstOrDefault(a => string.Equals(a.Id, id.Trim(), StringComparison.OrdinalIgnoreCase)); }
+        internal static Act[] Acts { get { return ReInput.isReady ? all.Where(a => a.Action == null ? a.There : ReInput.mapping.GetActionId(a.Action) >= 0).ToArray() : all; } }
+        internal static Act Find(string id) { return string.IsNullOrEmpty(id) ? null : all.FirstOrDefault(a => string.Equals(a.Id, id.Trim(), StringComparison.OrdinalIgnoreCase) && a.There); }
         // As the game's controls screen calls it.
         internal static string Called(string action)
         {
@@ -62,6 +75,7 @@ namespace GamepadOverhaul
             internal Act OnTwice { get { return Never ? null : Find(Twice.Value); } }
             internal Act OnLong { get { return Never || AtOnce ? null : Find(Long.Value); } }
             internal Act OnOnce { get { return Free ? Find(Once.Value) : null; } }
+            internal bool Has(string id) { return new[] { Once, Twice, Long }.Any(e => e != null && string.Equals(e.Value.Trim(), id, StringComparison.OrdinalIgnoreCase)); }
             internal bool Used { get { return OnTwice != null || OnLong != null || OnOnce != null; } }
         }
         private static Spot S(string name, string title, string on, string other = null, bool pull = false) { return new Spot { Name = name, Title = title, Key = new Pad.Key { Name = on, Other = other, Pull = pull } }; }
@@ -80,7 +94,7 @@ namespace GamepadOverhaul
 
         internal static void Bind(ConfigFile file)
         {
-            string can = "Empty: as it is without this. Or one of: " + string.Join(", ", all.Select(a => a.Id).ToArray()) + ".";
+            string can = "Empty: as it is without this. Or one of: " + string.Join(", ", all.Where(a => a.Button == null).Select(a => a.Id).ToArray()) + ".";
             foreach (Spot s in Spots)
             {
                 if (s.Free) s.Once = file.Bind("Extra binds", s.Name + "Tap", "", "What pressing this part of the touchpad does in flight, on a PlayStation controller. " + can);
@@ -119,9 +133,11 @@ namespace GamepadOverhaul
                 if (what == Nozzle || what == "Axis Modifier")
                 {
                     string[] with = Spots.Where(x => On(x).Contains("Throttle")).Select(called).ToArray();
-                    tips.Add(how + " and move the throttle" + (with.Length == 0 ? "" : " (" + string.Join(" / ", with) + ")") + " to turn nozzles or tilt wings, on aircraft that have them.");
+                    tips.Add(how + " and move the throttle" + (with.Length == 0 ? "" : " (" + string.Join(" / ", with) + ")") + " to turn nozzles, tilt wings or set the Ibis's fans, on aircraft that have them.");
                 }
                 else if (what == "Filter Wheel") tips.Add(how + " and point with the right stick to choose a target filter.");
+                else if (a != null && a.How == How.Slice) tips.Add(how.Split(',')[0] + " for this filter, again for all targets.");
+                else if (a != null && a.How == How.Button) tips.Add(how.Split(',')[0] + " switches this filter on or off, like a click on it beside the map.");
                 else if (what == "Toggle Filter") tips.Add("Toggle Target Filter switches the filter off and back on.");
             }
             return tips.Count == 0 ? null : string.Join("\n", tips.Distinct().ToArray());
@@ -214,7 +230,9 @@ namespace GamepadOverhaul
                 case How.Less: Pad.Push(a.Action, -1f); break;
                 case How.While: Pad.Given.Add(a.Action); break;
                 case How.Filter: Filter = true; break;
-                case How.Flip: Filters.Flip(); break;
+                case How.Flip: Filters.Flip(); Filters.Report(null); break;
+                case How.Button: Filters.Toggle(a.Button); Filters.Report(a.Button); break;
+                case How.Slice: Filters.Switch(a.Place); Filters.Report(null); break;
             }
         }
         private static void Stop(Spot s)

@@ -6,7 +6,7 @@ A Nuclear Option mod that makes the whole game playable on a gamepad, without re
 
 ## What it does
 
-- **Map with a crosshair.** The right stick moves the map under it and it settles on units nearby. X targets, D-pad left and right step from enemy to enemy.
+- **Map with a crosshair.** The right stick moves the map under it and it settles on units nearby. X targets, A selects airfields and your own units and sends them, D-pad left and right step from enemy to enemy.
 - **Picking targets by looking.** In the cockpit the view slows down near a unit and settles on it, and the icon of the one you would take lights up.
 - **Filter wheel.** Hold D-pad up, point, let go: all, air defence, vehicles, aircraft, buildings or ships. The same in flight and on the map. Change the filters and icons to your own, and put the wheel where you want it.
 - **All menus.** A frame moves over everything a mouse could click, from the main menu to weapons, fuel and cargo. A presses, B goes back; on a PlayStation pad Cross and Circle.
@@ -44,9 +44,9 @@ Needs BepInEx 5. Download [`GamepadOverhaul.dll`](https://github.com/RAGessler/G
 | D-pad down | gear | zoom out a step, goes on while held | move |
 | Right stick | look | move the map under the crosshair | |
 | X (Select) | target what you look at, as in the game | target the marked unit | |
-| A | fires | with own units selected: send them, hold: halt them; without an aircraft: choose the airfield | press, hold on a filter: only this one |
+| A | fires | select the marked airfield or unit of your own; with units selected: send them, hold: halt or release them | press, hold on a filter: only this one |
 | B (Cancel) | drop target | drop target | back to the map |
-| Right stick click | as in the game; held in: LB / RB turn nozzles or wings |  step into the panels | back to the map |
+| Right stick click | as in the game; held in: LB / RB turn nozzles or wings, or set the Ibis's fans |  step into the panels | back to the map |
 | Left stick click (Map) | open the map | close it | close it |
 
 Stick and countermeasures keep working with the map open. The trigger does not: nothing fires there while the game's Weapon Safety Lock is on, and a button pressed in a menu does nothing in flight until it has been let go.
@@ -60,16 +60,16 @@ Stick and countermeasures keep working with the map open. The trigger does not: 
 - To switch a filter off in flight, hold D-pad up, push the right stick up to All and let go of the D-pad. If you put the filter wheel on a button that has nothing of the game's, a tap on it goes from the filter to All and back to the last filter.
 - Filters press the game's own filter buttons. They decide what can be targeted, on the map and in the cockpit view, and the game drops targets a filter hides. Which symbols the HUD draws is up to the game's HUD mode, not to these filters.
 - The wheel only presses those buttons, so a filter does the same as with a mouse. "Air defence" is the game's AAA, IR SAM, R SAM, RDR and UGV. The Hexhound SAM is a UGV to the game, and the other UGVs come along, because that button takes all or none. A SAM, gun or radar station in a fixed position is a building to the game and needs its BLD button. Right stick click on the map steps into the panels, where every single filter can be switched.
-- Without an aircraft, the map picks airfields: D-pad left/right steps through them, A selects one, A again opens the aircraft menu. X does the same.
+- Without an aircraft, the map picks airfields: D-pad left/right steps through them, A selects one, A again opens the aircraft menu. X only targets units and leaves airfields alone.
 - In the cockpit view the look slows down near a unit, and the target button takes the one nearest to the middle of the view. The game's own icon of that one is brighter and a little larger (`HighlightTheClosest`). Only on a gamepad.
 - Let go of the right stick beside a unit and the view settles on it, as the crosshair does on the map. It does not stay on it while you fly: following a target is the game's own right stick click. `SnapToUnits` under "Cockpit view" sets from how far, 0 is off.
 - Menus and pop-ups always have a button selected, never one that quits, restarts or sells if there is another.
 - After a press the frame stays where it is, also on tabs, mission types and missions. It only moves by itself into a window that opens in front.
 - B presses whatever leads back on the screen: Back, Cancel, Close, Return, a cross, or the only button of a message. The frame then goes back to where you came from. B never leaves a mission or quits the game.
-- Up and down stay in a column, left and right change it, and each column remembers where you were. On the mission screen, right of a mission or Y goes to Start Mission, and a click of the right stick opens Customize Mission for the one you are on.
+- Up and down stay in a column, left and right change it, and each column remembers where you were. On the mission screen, right of a mission is Start Mission, Y starts the one you are on from anywhere in the list, and a click of the right stick opens Customize Mission for the one you are on.
 - To take a group on the map, press X again and again: the mark goes on to the nearest unit that is not a target yet, and the map stays where it is.
-- **Orders:** with units of your own side selected (X), A sends them to the crosshair, as a right click does. A held makes ground vehicles halt or go on.
-- **Nozzles and wings:** hold the right stick in, and LB / RB turn them instead of the throttle. The game has its own limits: the FS-20 locks its nozzles forward at speed, and the VL-49 tilts its wings by itself while flight assist is on.
+- **Orders:** A selects a marked unit of your own that takes orders. With units selected, A sends them to the crosshair, as a right click does, and A held halts ground vehicles or releases them. Halting drops their order, as in the game: released, they need a new one to go on to the old place. Until then some stay where they are and others go their own way. In flight, A right on top of another unit of yours adds it instead; the hints say which it will be. It makes no difference whether you had enemies targeted before.
+- **Nozzles, wings and the Ibis's fans:** hold the right stick in, and LB / RB move them instead of the throttle. The game has its own limits: the FS-20 locks its nozzles forward at speed, the VL-49 tilts its wings by itself while flight assist is on, and the UH-90 brings its fans back to its own setting while flight assist is on.
 - Once the stick is let go, the crosshair is drawn to a unit close by. `SnapToUnits` sets how strongly, 0 is off.
 - Moving the mouse gives the map back to the mouse.
 
@@ -89,8 +89,9 @@ In the game: Settings, Controls, Edit Control Bindings. Gamepad Overhaul is the 
 
 ## Double tap and hold
 
-Settings, Gamepad, *Extra Button Binds*. Pick a button on the left and choose on the right what a double tap and a hold do. There are the functions of the game's own controls screen, from gear, radar and lights to throttle, zoom, views and slow motion, and the wheels. Not in the list: Fire and Pause, chat, which needs a keyboard, steering and looking around, which need a stick, and what only the map, the mission editor or debugging uses. Nothing is set at first.
+Settings, Gamepad, *Extra Button Binds*. Pick a button on the left and choose on the right what a double tap and a hold do. There are the functions of the game's own controls screen, from gear, radar and lights to throttle, zoom, views and slow motion, the wheels and the target filters. Not in the list: Fire and Pause, chat, which needs a keyboard, steering and looking around, which need a stick, and what only the map, the mission editor or debugging uses. Nothing is set at first.
 
+- The filters in the list are the ones on your filter wheel, such as *Filter Wheel: VEHICLES*. The bind sets that filter at once, and the same press again shows all targets. For another filter, put it on the wheel first, under *Filter Wheel Presets*. If you change a slice, its bind changes with it. The game's message list on the HUD says what the filter is now.
 - They count in flight. On the map and in menus the buttons do what they always do there.
 - On a button with a double tap, a single tap waits a moment for the second one. *Double Tap Time* sets how long. A button with only a hold does not wait.
 - How long a hold takes is the game's *Button Hold Delay*, for these, the wheels, the nozzles and the map. Only halting units on the map takes at least 0.4 seconds.
@@ -112,7 +113,7 @@ A frame moves over everything a mouse could click. What is framed counts as poin
 | B | one step back: list, cargo or donate window, then the map |
 | LB / RB | previous / next aircraft; in a long list or the cargo list, jump by eight |
 | Right stick | turn the aircraft; click on an aircraft button: show or hide its figures (rank, owned, supply) |
-| Y | fly now, from anywhere in the menu; without the aircraft it goes to getting it first and never pays by itself; in the donate window to Confirm |
+| Y | fly now, from anywhere in the menu; without the aircraft it goes to getting it first and never pays by itself; in the donate window it donates what is set, or the ground forces you are on |
 
 The frame moves in rows: airfields, getting the aircraft, the aircraft, weapons and fuel, BACK and FLY. Left and right stay in a row, up and down go to the next one and back to the place you left there. LB / RB take the frame along on the aircraft, and on a weapon it stays among the weapons. After getting an aircraft it goes to the first weapon.
 

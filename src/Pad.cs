@@ -40,7 +40,7 @@ namespace GamepadOverhaul
         // Wherever the player has put them in the game.
         internal static readonly Key Select = Theirs("Select"), Cancel = Theirs("Cancel"), Wheel = Theirs(Controls.Wheel);
         // This mod's own, in the order of the controls screen. Each starts on the button that has the game's action named last.
-        // Main selects, on the map and in every menu, as the same button does in flight. Second sends units on the map.
+        // Main targets on the map, as the same button does in flight. Second selects airfields and own units there, and sends them.
         internal static readonly Key Main = Set("Select", "Select, press", "X", "Select"),
             B = Set("Back", "Back in menus", "B", "Cancel"),
             Filter = Set("Filter", "Filter wheel (hold)", "D-Pad Up", "Next Countermeasure"),
@@ -48,7 +48,7 @@ namespace GamepadOverhaul
             Next = Set("Next", "Map: next unit", "D-Pad Right", "Next Weapon"),
             ZoomIn = Set("ZoomIn", "Map: zoom in", "D-Pad Up", "Next Countermeasure"),
             ZoomOut = Set("ZoomOut", "Map: zoom out", "D-Pad Down", "Gear"),
-            Second = Set("Orders", "Map: send units", "A", "Fire"),
+            Second = Set("Orders", "Map: select, send units", "A", "Fire"),
             Panels = Set("Panels", "Map: side panels", "Right Stick Button", "Center"),
             Nozzle = Set("Nozzles", "Turn nozzles (hold)", "Right Stick Button", "Center"),
             Y = Set("Fly", "Aircraft: fly now", "Y", "Countermeasures"),

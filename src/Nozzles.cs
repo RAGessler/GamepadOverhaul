@@ -2,7 +2,7 @@ using UnityEngine;
 
 namespace GamepadOverhaul
 {
-    // Nozzles, ducts and wings that turn. The game sets them with the throttle while its "Axis Modifier" is held, which
+    // Nozzles, ducts and wings that turn, and the Ibis's thrust fans. The game sets them with the throttle while its "Axis Modifier" is held, which
     // is on D-pad down unless the player has the gear there. Here the right stick is that button while it is held in, so the left thumb goes on
     // flying. A short press on it is still what it was, looking at the target.
     internal static class Nozzles
@@ -19,7 +19,8 @@ namespace GamepadOverhaul
             if (a == plane) return turns;
             plane = a;
             return turns = a != null && (a.GetComponentInChildren<DuctedThrustSystem>(true) != null || a.GetComponentInChildren<SwivelDuctSystem>(true) != null
-                || a.GetComponentInChildren<SwingWingController>(true) != null || a.GetComponentInChildren<TiltWingController>(true) != null);
+                || a.GetComponentInChildren<SwingWingController>(true) != null || a.GetComponentInChildren<TiltWingController>(true) != null
+                || a.GetComponentInChildren<CompoundHeloController>(true) != null);
         }
 
         internal static void Tick()

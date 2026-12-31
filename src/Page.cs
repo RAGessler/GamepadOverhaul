@@ -193,7 +193,7 @@ namespace GamepadOverhaul
         // ---- the filters on the wheel, in the place of the settings ----
 
         private const string Mine = "GamepadOverhaul ";
-        private static readonly string[] typeNames = { "Aircraft", "Buildings", "Ground", "Missiles", "Ships" };
+        internal static readonly string[] TypeNames = { "Aircraft", "Buildings", "Ground", "Missiles", "Ships" };
         private static int slot;
         private static readonly Color lit = new Color(0.4f, 0.85f, 0.45f);
         internal static GameObject Press(GameObject button, Transform on, string name, string says, float x, float y, float wide, float high)
@@ -244,7 +244,7 @@ namespace GamepadOverhaul
             float y = -46f;
             Grid(button, r, Logic.Sides, new[] { "Enemy", "Friendly" }, ref y);
             Heading(title, r, "UNIT TYPE", y - 6f); y -= 40f;
-            Grid(button, r, Logic.Types, typeNames, ref y);
+            Grid(button, r, Logic.Types, TypeNames, ref y);
             Heading(title, r, "GROUND VEHICLES", y - 6f); y -= 40f;
             Grid(button, r, Logic.Kinds, Logic.Kinds, ref y);
             Heading(title, r, "MODE", y - 6f); y -= 40f;

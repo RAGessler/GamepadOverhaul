@@ -109,7 +109,7 @@ namespace GamepadOverhaul
             if (d.Fires(Pad.Below.Down, Pad.Below.Held, now)) Go(0, -1);
             press.Tick(Pad.Accept.Held, now, 0.4f);
             if (press.Tapped) Click(PointerEventData.InputButton.Left);
-            if (press.HoldBegan) Click(PointerEventData.InputButton.Right); // on a filter: only this one
+            if (press.HoldBegan) Click(PointerEventData.InputButton.Right); // a right click; on most target filters: only this one, see Filters.CanBeOnly
             return true;
         }
 

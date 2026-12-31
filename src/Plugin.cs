@@ -10,7 +10,7 @@ namespace GamepadOverhaul
     [BepInPlugin("ragessler.gamepadoverhaul", "Gamepad Overhaul", Version)]
     public class Plugin : BaseUnityPlugin
     {
-        internal const string Version = "0.12.0";
+        internal const string Version = "0.13.0";
         internal static ManualLogSource Log;
         internal static ConfigEntry<bool> FlightWheel, ClearWheels, NozzlesOn, OrdersOn, MapOn, Hints, Closest, LookMark, MenusOn, AcceptWithA;
         internal static ConfigEntry<PadLook> Look;
@@ -45,7 +45,7 @@ namespace GamepadOverhaul
                 Icons[i].SettingChanged += delegate { Filters.Load(); };
             }
             Filters.Load();
-            NozzlesOn = Config.Bind("Cockpit view", "NozzlesOnRightStick", true, "Aircraft with nozzles or wings that turn: hold the right stick in, and the throttle buttons turn them. The buttons themselves are set in the game, under Settings, Controls, Gamepad Overhaul.");
+            NozzlesOn = Config.Bind("Cockpit view", "NozzlesOnRightStick", true, "Aircraft with nozzles or wings that turn, and the Ibis with its fans: hold the right stick in, and the throttle buttons move them. The buttons themselves are set in the game, under Settings, Controls, Gamepad Overhaul.");
             OrdersOn = Config.Bind("Map", "Orders", true, "With units of your own side selected, a button sends them to the crosshair, as a right click does, and halts them when held.");
             LookSlow = Config.Bind("Cockpit view", "SlowOverUnits", 0.6f, new ConfigDescription("How much the right stick slows down when a unit is near the middle of the view. 0 is off.", new AcceptableValueRange<float>(0f, 1f)));
             LookSnap = Config.Bind("Cockpit view", "SnapToUnits", 0.7f, new ConfigDescription("How far from a unit the view still settles on it once the right stick is let go. 0 is off.", new AcceptableValueRange<float>(0f, 1f)));

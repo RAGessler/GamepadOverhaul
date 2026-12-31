@@ -6,6 +6,7 @@ using System.Reflection.Emit;
 using HarmonyLib;
 using Rewired;
 using UnityEngine;
+using UnityEngine.EventSystems;
 
 namespace GamepadOverhaul
 {
@@ -14,7 +15,7 @@ namespace GamepadOverhaul
     {
         internal enum State { Off, Map, Wheel, Panels }
         internal static State Mode;
-        internal static UnitMapIcon Under;     // the unit the select button would take
+        internal static UnitMapIcon Under;     // the marked unit
         internal static AirbaseMapIcon Field;  // or the airfield, while there is no aircraft
 
         private static readonly FieldInfo offset = AccessTools.Field(typeof(DynamicMap), "positionOffset"), lookup = AccessTools.Field(typeof(DynamicMap), "iconLookup");
@@ -40,6 +41,17 @@ namespace GamepadOverhaul
             Mode = State.Off;
             Under = null; Field = null; held = null; FilterWheel.Clear();
             Panels.Close();
+            if (GameManager.eventSystem != null) GameManager.eventSystem.sendNavigationEvents = PlayerSettings.controllerMenuNavigation;
+        }
+        // The game goes through its buttons by itself as well, and presses the one it has selected, such as the last one
+        // clicked. A press beside the map counted twice then: the page opened, and closed when the button was let go.
+        private static void Quiet()
+        {
+            EventSystem e = EventSystem.current;
+            if (e == null) return;
+            e.sendNavigationEvents = false;
+            GameObject on = e.currentSelectedGameObject;
+            if (on != null && on.GetComponent<TMPro.TMP_InputField>() == null && on.GetComponent<UnityEngine.UI.InputField>() == null) e.SetSelectedGameObject(null);
         }
 
         internal static void Tick()
@@ -58,7 +70,8 @@ namespace GamepadOverhaul
             hand.Tick(Pad.Look.magnitude > 0.4f || Pad.MapFilter.Down || Pad.Before.Down || Pad.Next.Down || Pad.ZoomIn.Down || Pad.ZoomOut.Down || Pad.Panels.Down || (Mode == State.Panels && (Pad.Left.Down || Pad.Right.Down || Pad.Above.Down || Pad.Below.Down)) || ((Pad.Main.Down || Pad.Second.Down || Pad.Accept.Down) && Pad.LastUsed));
             if (hand.Mouse) { if (Active) Leave(); Pad.Block(false, false); wheel.Tick(Pad.MapFilter.Held, Time.unscaledTime, Pad.HoldTime); return; }
 
-            bool steady = Mode == State.Map;
+            Quiet();
+            bool steady = Mode == State.Map, inside = Mode == State.Panels;
             if (Mode == State.Off) Mode = State.Map;
 
             wheel.Tick(Pad.MapFilter.Held, Time.unscaledTime, Pad.HoldTime);
@@ -72,34 +85,66 @@ namespace GamepadOverhaul
                 if (Pad.Panels.Down && Mode == State.Map && Panels.Open()) { Mode = State.Panels; Under = null; }
                 else if (wheel.HoldBegan) { Mode = State.Wheel; FilterWheel.Clear(); }
                 if (Mode == State.Wheel) Wheel();
-                else if (Mode == State.Map) { Move(); if (Pad.Main.Down || (Picks && Pad.Accept.Down)) Take(); }
+                else if (Mode == State.Map) { Move(); if (Pad.Main.Down && Under != null) Take(Under); }
             }
-            Orders(steady);
+            Second(steady, inside);
             Pad.Block(true, Mode == State.Panels);
         }
 
-        // ---- sending units somewhere, which is a right click on the mouse, and halting them, which is a key ----
+        // ---- the second button: selecting airfields and units of the own side, sending those units somewhere, which is a
+        // right click on the mouse, and halting them, which is a key ----
 
         private static readonly Press send = new Press();
         private static bool go;
-        // The same question the game asks before it listens to a right click.
+        // The units the game would send on a right click. It only asks the first one selected, see Second.
         internal static bool Commands
         {
             get
             {
-                if (!Plugin.OrdersOn.Value || Map == null || Map.selectedIcons.Count == 0) return false;
-                UnitMapIcon i = Map.selectedIcons[0] as UnitMapIcon;
-                return i != null && i.unit is ICommandable && DynamicMap.GetFactionMode(i.unit.NetworkHQ, false) == FactionMode.Friendly;
+                return Plugin.OrdersOn.Value && Map != null && Map.selectedIcons.Any(Ours);
+            }
+        }
+        private static bool Ours(MapIcon icon)
+        {
+            UnitMapIcon i = icon as UnitMapIcon;
+            return i != null && i.unit != null && !i.unit.disabled && i.unit is ICommandable && DynamicMap.GetFactionMode(i.unit.NetworkHQ, false) == FactionMode.Friendly;
+        }
+        // What the second button would select: the marked airfield, or the marked unit if it is one that takes orders.
+        // With units selected already it sends them, so then only what is right under the crosshair.
+        internal static MapIcon Takes
+        {
+            get
+            {
+                MapIcon i = Field != null ? (MapIcon)Field : Under != null && Ours(Under) && !Map.selectedIcons.Contains(Under) ? Under : null;
+                return i != null && Commands && ((Vector2)(i.transform.position - Centre)).magnitude > Screen.height * 0.02f ? null : i;
             }
         }
         // A button that has just pressed something in a menu or panel may still be down when the map comes back. It sends nobody.
-        private static void Orders(bool steady)
+        private static void Second(bool steady, bool inside)
         {
             go = false;
             send.Tick(Pad.Second.Held, Time.unscaledTime, Mathf.Max(0.4f, Pad.HoldTime));
-            if (Mode != State.Map || !steady || !Commands) { send.Drop(); return; }
+            if (Mode != State.Map || inside) { send.Drop(); return; }
+            MapIcon take = Takes;
+            // Airfields also with the button that presses things in menus, which is another one on a Nintendo pad.
+            bool menu = Field != null && take == Field && Pad.Accept.Down && !Pad.Accept.Same(Pad.Second);
+            if (menu || !Commands)
+            {
+                if (take != null && (menu || Pad.Second.Down)) Take(take);
+                send.Drop(); // letting go must not send what has just been selected
+                return;
+            }
+            if (!steady) { send.Drop(); return; }
+            // A tap, because holding it halts units.
+            if (send.Tapped && take != null) { Take(take); return; }
             // No route of several points, which Shift seems to give on the mouse: it only draws one. The units go straight to the last.
             go = send.Tapped;
+            if (go)
+            {
+                // The game sends nobody if the first one selected is a target. Which came first is no choice of the player's here.
+                MapIcon first = Map.selectedIcons.First(Ours);
+                if (Map.selectedIcons[0] != first) { Map.selectedIcons.Remove(first); Map.selectedIcons.Insert(0, first); }
+            }
             if (send.HoldBegan) Map.ToggleHoldSelectedUnits();
         }
         internal static bool MouseDown(int button) { return Active ? button == 1 && go : Input.GetMouseButtonDown(button); }
@@ -157,8 +202,7 @@ namespace GamepadOverhaul
         private static AirbaseMapIcon goTo;
         private static readonly FieldInfo fields = AccessTools.Field(typeof(DynamicMap), "airbaseIconLookup"), home = AccessTools.Field(typeof(GameplayUI), "homeAirbase"), start = AccessTools.Field(typeof(GameplayUI), "selectAircraftButton");
         internal static bool Choosing { get { return Units.Plane == null && Map.HQ != null; } }
-        // An airfield under the crosshair is chosen as in a menu, unless that button would send units.
-        internal static bool Picks { get { return Field != null && Choosing && !Commands; } }
+        internal static bool Picks { get { return Field != null && Takes == Field; } }
         internal static bool Chosen(AirbaseMapIcon i)
         {
             UnityEngine.UI.Button b = start.GetValue(SceneSingleton<GameplayUI>.i) as UnityEngine.UI.Button;
@@ -190,15 +234,12 @@ namespace GamepadOverhaul
             else { goTo = Field; Field.ClickIcon(MapIcon.ClickSource.Controller); }
         }
 
-        private static void Take()
+        private static void Take(MapIcon icon)
         {
-            if (Mode == State.Map && Field != null) TakeField();
-            else if (Mode == State.Map && Under != null)
-            {
-                Under.ClickIcon(MapIcon.ClickSource.Controller);
-                // The map stays where it is, for the next one beside it.
-                held = null; moved = false;
-            }
+            if (icon == Field) { TakeField(); return; }
+            icon.ClickIcon(MapIcon.ClickSource.Controller);
+            // The map stays where it is, for the next one beside it.
+            held = null; moved = false;
         }
 
         // Moves the view by so many pixels on the screen.
