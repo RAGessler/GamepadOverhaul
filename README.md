@@ -6,7 +6,7 @@ A Nuclear Option mod that makes the whole game playable on a gamepad, without re
 
 ## What it does
 
-- **Map with a crosshair.** The right stick moves the map under it and it settles on units nearby. X targets, A selects airfields and your own units and sends them, D-pad left and right step from enemy to enemy.
+- **Map with a crosshair.** The right stick moves the map under it and it settles on units nearby, with the name of the player who flies them in multiplayer. X targets, A selects airfields and your own units and sends them, D-pad left and right step from enemy to enemy.
 - **Picking targets by looking.** In the cockpit the view slows down near a unit and settles on it, and the icon of the one you would take lights up.
 - **Filter wheel.** Hold D-pad up, point, let go: all, air defence, vehicles, aircraft, buildings or ships. The same in flight and on the map. Change the filters and icons to your own, and put the wheel where you want it.
 - **All menus.** A frame moves over everything a mouse could click, from the main menu to weapons, fuel and cargo. A presses, B goes back; on a PlayStation pad Cross and Circle.

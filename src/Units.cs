@@ -41,6 +41,13 @@ namespace GamepadOverhaul
             return string.IsNullOrEmpty(code) || name.IndexOf(code, StringComparison.OrdinalIgnoreCase) >= 0 ? name : code.Replace('_', ' ') + " " + name;
         }
 
+        // Who flies it, as the game's own label under the mouse says it. Nothing for a unit flown by the computer.
+        internal static string Player(Unit u)
+        {
+            Aircraft a = u as Aircraft;
+            return a != null && a.Player != null ? a.Player.GetDisplayName(NuclearOption.Networking.PlayerNameContext.Other) : "";
+        }
+
         internal static string Place(Unit u)
         {
             Vector3 at; Aircraft a = Plane;

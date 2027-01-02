@@ -70,7 +70,7 @@ namespace GamepadOverhaul
             // On the left: the game writes a target's own figures on the right.
             under.alignment = TextAlignmentOptions.Right;
             under.rectTransform.pivot = new Vector2(1f, 0.5f);
-            under.rectTransform.anchoredPosition = new Vector2(-26f, 0f);
+            under.rectTransform.anchoredPosition = new Vector2(-36f, 0f); // clear of the arm of the crosshair
             light = Holder("Highlight");
             lightOrder = light.gameObject.AddComponent<Canvas>();
             edge = Picture(light, Color.white);
@@ -344,7 +344,8 @@ namespace GamepadOverhaul
             {
                 Unit u = MapPad.Under.unit;
                 box.position = MapPad.Under.transform.position;
-                Put(under, Units.Name(u) + "\n" + Units.Place(u), Units.Hostile(u) ? hostile : calm);
+                string player = Units.Player(u);
+                Put(under, Units.Name(u) + "\n" + (string.IsNullOrEmpty(player) ? "" : player + "\n") + Units.Place(u), Units.Hostile(u) ? hostile : calm);
             }
             RectTransform framed = Placer.On ? null : Menus.Active ? Menus.Lit : mode == MapPad.State.Panels ? Panels.Lit : null;
             if (framed != null) Frame(framed); else litLast = null;
